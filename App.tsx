@@ -1,20 +1,288 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  Text,
+  Platform,
+  ActivityIndicator,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+
+import { Colors } from './src/theme/colors';
+import { CustomHeader } from './src/components/CustomHeader';
+import { SideDrawerMenu, MenuKey } from './src/components/SideDrawerMenu';
+import { profileService } from './src/services/apiServices';
+import { getAuthToken, setAuthToken } from './src/services/apiClient';
+
+// Screens
+import { LoginScreen } from './src/screens/0_LoginScreen';
+import { DiscoverRetailersScreen } from './src/screens/1_DiscoverRetailersScreen';
+import { ShopScreen } from './src/screens/2_ShopScreen';
+import { MyOrdersScreen } from './src/screens/3_MyOrdersScreen';
+import { WalletCardsScreen } from './src/screens/4_WalletCardsScreen';
+import { GasTopupScreen } from './src/screens/5_GasTopupScreen';
+import { GasMeterRechargeScreen } from './src/screens/6_GasMeterRechargeScreen';
+import { RewardsScreen } from './src/screens/7_RewardsScreen';
+import { ProfileScreen } from './src/screens/8_ProfileScreen';
 
 export default function App() {
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<MenuKey>('discover-retailers');
+  const [drawerVisible, setDrawerVisible] = useState(false);
+  const [userName, setUserName] = useState('Consumer');
+
+  // Check saved authentication on launch
+  useEffect(() => {
+    const verifyAuth = async () => {
+      try {
+        const token = await getAuthToken();
+        if (token) {
+          // Token exists, check user profile
+          try {
+            const res = await profileService.getProfile();
+            if (res.data) {
+              const u = res.data.user || res.data;
+              if (u.name) setUserName(u.name.split(' ')[0]);
+            }
+            setIsAuthenticated(true);
+          } catch (e: any) {
+            // Token expired or invalid
+            if (e?.response?.status === 401) {
+              await setAuthToken(null);
+              setIsAuthenticated(false);
+            } else {
+              // Network offline or server lag, assume authenticated
+              setIsAuthenticated(true);
+            }
+          }
+        } else {
+          setIsAuthenticated(false);
+        }
+      } catch (err) {
+        setIsAuthenticated(false);
+      } finally {
+        setCheckingAuth(false);
+      }
+    };
+
+    verifyAuth();
+  }, []);
+
+  const handleLoginSuccess = (user: any) => {
+    if (user?.name) setUserName(user.name.split(' ')[0]);
+    setIsAuthenticated(true);
+    setActiveMenu('discover-retailers');
+  };
+
+  const handleLogout = async () => {
+    await setAuthToken(null);
+    setIsAuthenticated(false);
+    setActiveMenu('discover-retailers');
+  };
+
+  // Splash Loading
+  if (checkingAuth) {
+    return (
+      <View style={styles.loadingContainer}>
+        <StatusBar style="dark" />
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  // If Not Authenticated -> Show Login Screen Directly
+  if (!isAuthenticated) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style="dark" />
+        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+      </SafeAreaProvider>
+    );
+  }
+
+  // Authenticated -> Render Customer Portal (All 8 Menus)
+  const renderScreen = () => {
+    switch (activeMenu) {
+      case 'discover-retailers':
+        return <DiscoverRetailersScreen onNavigateToShop={() => setActiveMenu('shop')} />;
+      case 'shop':
+        return <ShopScreen onNavigateToOrders={() => setActiveMenu('orders')} />;
+      case 'orders':
+        return <MyOrdersScreen />;
+      case 'wallet':
+        return <WalletCardsScreen />;
+      case 'gas':
+        return <GasTopupScreen />;
+      case 'gas-meter-recharge':
+        return <GasMeterRechargeScreen />;
+      case 'rewards':
+        return <RewardsScreen />;
+      case 'profile':
+        return (
+          <ProfileScreen
+            onNavigateToDiscover={() => setActiveMenu('discover-retailers')}
+            onLogout={handleLogout}
+          />
+        );
+      default:
+        return <DiscoverRetailersScreen onNavigateToShop={() => setActiveMenu('shop')} />;
+    }
+  };
+
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
+    <SafeAreaProvider>
+      <View style={styles.rootContainer}>
+        <StatusBar style="dark" />
+
+        {/* Custom Header with Brand Logo, Hamburger Menu and User Pill */}
+        <CustomHeader
+          userName={userName}
+          userRole="Consumer"
+          onOpenDrawer={() => setDrawerVisible(true)}
+          cartCount={2}
+          onOpenCart={() => setActiveMenu('shop')}
+        />
+
+        {/* Active Screen View */}
+        <View style={styles.screenWrapper}>{renderScreen()}</View>
+
+        {/* Bottom Quick Navigation Bar */}
+        <SafeAreaView edges={['bottom']} style={styles.bottomNavContainer}>
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setActiveMenu('discover-retailers')}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeMenu === 'discover-retailers' ? 'storefront' : 'storefront-outline'}
+              size={20}
+              color={activeMenu === 'discover-retailers' ? Colors.primary : Colors.textMuted}
+            />
+            <Text style={[styles.navTabLabel, activeMenu === 'discover-retailers' && styles.navTabLabelActive]}>
+              Link
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setActiveMenu('shop')}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeMenu === 'shop' ? 'cart' : 'cart-outline'}
+              size={20}
+              color={activeMenu === 'shop' ? Colors.primary : Colors.textMuted}
+            />
+            <Text style={[styles.navTabLabel, activeMenu === 'shop' && styles.navTabLabelActive]}>
+              Shop
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setActiveMenu('orders')}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeMenu === 'orders' ? 'bag-handle' : 'bag-handle-outline'}
+              size={20}
+              color={activeMenu === 'orders' ? Colors.primary : Colors.textMuted}
+            />
+            <Text style={[styles.navTabLabel, activeMenu === 'orders' && styles.navTabLabelActive]}>
+              Orders
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setActiveMenu('wallet')}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name={activeMenu === 'wallet' ? 'card' : 'card-outline'}
+              size={20}
+              color={activeMenu === 'wallet' ? Colors.primary : Colors.textMuted}
+            />
+            <Text style={[styles.navTabLabel, activeMenu === 'wallet' && styles.navTabLabelActive]}>
+              Wallet
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setDrawerVisible(true)}
+            activeOpacity={0.7}
+          >
+            <Ionicons
+              name="grid-outline"
+              size={20}
+              color={['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) ? Colors.primary : Colors.textMuted}
+            />
+            <Text style={[styles.navTabLabel, ['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) && styles.navTabLabelActive]}>
+              More
+            </Text>
+          </TouchableOpacity>
+        </SafeAreaView>
+
+        {/* Slide-in Side Drawer for All 8 Menus */}
+        <SideDrawerMenu
+          visible={drawerVisible}
+          onClose={() => setDrawerVisible(false)}
+          activeMenu={activeMenu}
+          onSelectMenu={(menu) => setActiveMenu(menu)}
+          userName={userName}
+          userRole="Consumer"
+        />
+      </View>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  rootContainer: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#ffffff',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+  },
+  screenWrapper: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
+  bottomNavContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'android' ? 8 : 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 8,
+  },
+  navTabItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  navTabLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.textMuted,
+    marginTop: 3,
+  },
+  navTabLabelActive: {
+    color: Colors.primary,
+    fontWeight: '800',
   },
 });

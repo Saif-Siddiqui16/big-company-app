@@ -1,0 +1,1053 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Image,
+  Modal,
+  Dimensions,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../theme/colors';
+import { authService } from '../services/apiServices';
+import { setAuthToken } from '../services/apiClient';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+interface LoginScreenProps {
+  onLoginSuccess: (user: any) => void;
+}
+
+export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  // Auth Mode: 'phone' or 'email'
+  const [authMethod, setAuthMethod] = useState<'phone' | 'email'>('phone');
+
+  // Login Form States (Zero mock, completely clean)
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [loading, setLoading] = useState(false);
+
+  // Modals
+  const [registerModalVisible, setRegisterModalVisible] = useState(false);
+  const [forgotModalVisible, setForgotModalVisible] = useState(false);
+
+  // ==========================================
+  // REGISTRATION FORM (Matches Web Fields Exactly)
+  // ==========================================
+  const [regFirstName, setRegFirstName] = useState('');
+  const [regLastName, setRegLastName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regPin, setRegPin] = useState('');
+  const [regConfirmPin, setRegConfirmPin] = useState('');
+  const [showRegPassword, setShowRegPassword] = useState(false);
+  const [showRegPin, setShowRegPin] = useState(false);
+  const [regLoading, setRegLoading] = useState(false);
+
+  // ==========================================
+  // FORGOT PASSWORD FORM (Matches Web Features)
+  // ==========================================
+  const [forgotMethod, setForgotMethod] = useState<'email' | 'phone'>('email');
+  const [forgotInput, setForgotInput] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+
+  // Handle Login Submit
+  const handleLogin = async () => {
+    try {
+      setLoading(true);
+
+      const payload: any = { role: 'consumer' };
+
+      if (authMethod === 'phone') {
+        const trimmedPhone = phone.trim();
+        const trimmedPin = pin.trim();
+
+        if (!trimmedPhone) {
+          Alert.alert('Phone Required', 'Please enter your registered phone number.');
+          return;
+        }
+        if (!trimmedPin) {
+          Alert.alert('PIN Required', 'Please enter your 4-6 digit security PIN.');
+          return;
+        }
+
+        payload.phone = trimmedPhone;
+        payload.pin = trimmedPin;
+      } else {
+        const trimmedEmail = email.trim();
+        const trimmedPassword = password.trim();
+
+        if (!trimmedEmail) {
+          Alert.alert('Email Required', 'Please enter your email address.');
+          return;
+        }
+        if (!trimmedPassword) {
+          Alert.alert('Password Required', 'Please enter your password.');
+          return;
+        }
+
+        payload.email = trimmedEmail;
+        payload.password = trimmedPassword;
+      }
+
+      console.log(`[Login] Submitting consumer ${authMethod} login to backend...`);
+      const res = await authService.login(payload);
+
+      const token = res.data?.access_token || res.data?.token;
+      if (!token) {
+        throw new Error(res.data?.error || res.data?.message || 'Authentication did not return a session token.');
+      }
+
+      console.log('[Login] Token received successfully. Storing session token in AsyncStorage...');
+      await setAuthToken(token);
+
+      const user = res.data?.user || {
+        name: res.data?.name || (authMethod === 'phone' ? phone : email),
+        role: 'consumer',
+      };
+
+      onLoginSuccess(user);
+    } catch (err: any) {
+      console.error('[Login Error]', err?.response?.data || err?.message || err);
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Invalid credentials. Please verify your phone/email and PIN and try again.';
+      Alert.alert('Sign In Failed', errMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Registration Submit (Matching Web RegisterPage)
+  const handleRegisterSubmit = async () => {
+    const trimmedFirst = regFirstName.trim();
+    const trimmedLast = regLastName.trim();
+    const trimmedPhone = regPhone.trim();
+    const trimmedEmail = regEmail.trim();
+    const trimmedPass = regPassword.trim();
+    const trimmedPin = regPin.trim();
+    const trimmedConfirmPin = regConfirmPin.trim();
+
+    if (!trimmedFirst || !trimmedLast) {
+      Alert.alert('Validation Error', 'First name and last name are required.');
+      return;
+    }
+    if (!trimmedPhone) {
+      Alert.alert('Validation Error', 'Phone number is required.');
+      return;
+    }
+    if (!trimmedEmail) {
+      Alert.alert('Validation Error', 'Email address is required.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      Alert.alert('Validation Error', 'Please enter a valid email address.');
+      return;
+    }
+
+    if (!trimmedPass || trimmedPass.length < 6) {
+      Alert.alert('Validation Error', 'Password must be at least 6 characters.');
+      return;
+    }
+
+    if (!trimmedPin || trimmedPin.length < 4 || trimmedPin.length > 6) {
+      Alert.alert('Validation Error', 'PIN code must be between 4 and 6 digits.');
+      return;
+    }
+
+    if (trimmedPin !== trimmedConfirmPin) {
+      Alert.alert('Validation Error', 'PIN codes do not match.');
+      return;
+    }
+
+    try {
+      setRegLoading(true);
+      const payload = {
+        first_name: trimmedFirst,
+        last_name: trimmedLast,
+        phone: trimmedPhone,
+        email: trimmedEmail,
+        password: trimmedPass,
+        pin: trimmedPin,
+        role: 'consumer',
+      };
+
+      console.log('[Register] Submitting consumer registration payload:', payload);
+      const res = await authService.register(payload);
+
+      Alert.alert(
+        'Account Created Successfully!',
+        res.data?.message || 'Your consumer account has been created. You can now sign in.',
+        [
+          {
+            text: 'Sign In Now',
+            onPress: () => {
+              setPhone(trimmedPhone);
+              setPin(trimmedPin);
+              setAuthMethod('phone');
+              setRegisterModalVisible(false);
+
+              // Clear registration fields
+              setRegFirstName('');
+              setRegLastName('');
+              setRegPhone('');
+              setRegEmail('');
+              setRegPassword('');
+              setRegPin('');
+              setRegConfirmPin('');
+            },
+          },
+        ]
+      );
+    } catch (err: any) {
+      console.error('[Register Error]', err?.response?.data || err?.message || err);
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Registration failed. Please check your information and try again.';
+      Alert.alert('Registration Failed', errMsg);
+    } finally {
+      setRegLoading(false);
+    }
+  };
+
+  // Handle Forgot Password Submit (Matching Web LoginPage Forgot Modal)
+  const handleForgotSubmit = async () => {
+    const trimmedInput = forgotInput.trim();
+    if (!trimmedInput) {
+      Alert.alert(
+        'Validation Error',
+        forgotMethod === 'email' ? 'Please enter your email address.' : 'Please enter your phone number.'
+      );
+      return;
+    }
+
+    if (forgotMethod === 'email') {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(trimmedInput)) {
+        Alert.alert('Validation Error', 'Please enter a valid email address.');
+        return;
+      }
+    }
+
+    try {
+      setForgotLoading(true);
+      const payload: any = {
+        role: 'consumer',
+        method: forgotMethod,
+      };
+
+      if (forgotMethod === 'email') {
+        payload.email = trimmedInput;
+      } else {
+        payload.phone = trimmedInput;
+        payload.email = trimmedInput;
+      }
+
+      console.log('[Forgot Password] Submitting request:', payload);
+      const res = await authService.forgotPassword(payload);
+
+      Alert.alert(
+        'Temporary Password Sent!',
+        res.data?.message || `Instructions and temporary credentials have been dispatched to ${trimmedInput}.`
+      );
+
+      setForgotModalVisible(false);
+      setForgotInput('');
+    } catch (err: any) {
+      console.error('[Forgot Password Error]', err?.response?.data || err?.message || err);
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to send temporary password. Please verify your details.';
+      Alert.alert('Reset Failed', errMsg);
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  return (
+    <LinearGradient colors={['#10b981', '#059669', '#064e3b']} style={styles.gradientContainer}>
+      <SafeAreaView style={styles.safeArea}>
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Soft Ambient Background Orbs */}
+            <View style={styles.ambientGlowTop} />
+            <View style={styles.ambientGlowBottom} />
+
+            {/* Mobile-First Elevated Card */}
+            <View style={styles.cardContainer}>
+              {/* Brand Header */}
+              <View style={styles.brandSection}>
+                <Image
+                  source={require('../../assets/logo-big.png')}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
+                <Text style={styles.brandTitle}>BIG INNOVATION GROUP LTD</Text>
+              </View>
+
+              {/* Consumer Banner Pill */}
+              <View style={styles.consumerHero}>
+                <View style={styles.heroBadge}>
+                  <Ionicons name="cart" size={13} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Text style={styles.heroBadgeText}>Consumer Store</Text>
+                </View>
+                <Text style={styles.heroSubText}>
+                  Shop amazing products from local retailers
+                </Text>
+              </View>
+
+              {/* Segmented Auth Selector Pill */}
+              <View style={styles.segmentedControl}>
+                <TouchableOpacity
+                  style={[styles.segmentTab, authMethod === 'phone' && styles.segmentTabActive]}
+                  onPress={() => setAuthMethod('phone')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="phone-portrait-outline"
+                    size={14}
+                    color={authMethod === 'phone' ? '#059669' : '#64748b'}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={[styles.segmentLabel, authMethod === 'phone' && styles.segmentLabelActive]}>
+                    Phone & PIN
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.segmentTab, authMethod === 'email' && styles.segmentTabActive]}
+                  onPress={() => setAuthMethod('email')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="mail-outline"
+                    size={14}
+                    color={authMethod === 'email' ? '#059669' : '#64748b'}
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={[styles.segmentLabel, authMethod === 'email' && styles.segmentLabelActive]}>
+                    Email & Password
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Form Fields */}
+              <View style={styles.formSection}>
+                {authMethod === 'phone' ? (
+                  <>
+                    {/* Phone Input */}
+                    <Text style={styles.inputTitle}>Phone Number</Text>
+                    <View style={styles.inputBox}>
+                      <Ionicons name="call-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="250788xxxxxx"
+                        placeholderTextColor="#94a3b8"
+                        keyboardType="phone-pad"
+                        value={phone}
+                        onChangeText={setPhone}
+                      />
+                    </View>
+
+                    {/* PIN Code Input */}
+                    <Text style={styles.inputTitle}>PIN Code (4-6 Digits)</Text>
+                    <View style={styles.inputBox}>
+                      <Ionicons name="lock-closed-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Enter your PIN"
+                        placeholderTextColor="#94a3b8"
+                        secureTextEntry={!showPassword}
+                        keyboardType="numeric"
+                        maxLength={6}
+                        value={pin}
+                        onChangeText={setPin}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color="#94a3b8"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    {/* Email Input */}
+                    <Text style={styles.inputTitle}>Email Address</Text>
+                    <View style={styles.inputBox}>
+                      <Ionicons name="mail-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="yourname@example.com"
+                        placeholderTextColor="#94a3b8"
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        value={email}
+                        onChangeText={setEmail}
+                      />
+                    </View>
+
+                    {/* Password Input */}
+                    <Text style={styles.inputTitle}>Password</Text>
+                    <View style={styles.inputBox}>
+                      <Ionicons name="lock-closed-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <TextInput
+                        style={styles.input}
+                        placeholder="Enter your password"
+                        placeholderTextColor="#94a3b8"
+                        secureTextEntry={!showPassword}
+                        value={password}
+                        onChangeText={setPassword}
+                      />
+                      <TouchableOpacity
+                        onPress={() => setShowPassword(!showPassword)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Ionicons
+                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          size={19}
+                          color="#94a3b8"
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )}
+
+                {/* Remember Me & Forgot Password Options */}
+                <View style={styles.optionsRow}>
+                  <TouchableOpacity
+                    style={styles.rememberOption}
+                    onPress={() => setRememberMe(!rememberMe)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={rememberMe ? 'checkbox' : 'square-outline'}
+                      size={18}
+                      color={rememberMe ? '#059669' : '#94a3b8'}
+                    />
+                    <Text style={styles.rememberLabel}>Remember me</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity onPress={() => setForgotModalVisible(true)}>
+                    <Text style={styles.forgotLabel}>Forgot password?</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Primary Action Button */}
+                <TouchableOpacity
+                  style={[styles.primaryActionBtn, loading && { opacity: 0.7 }]}
+                  onPress={handleLogin}
+                  disabled={loading}
+                  activeOpacity={0.85}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#ffffff" size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.primaryActionText}>
+                        Sign in with {authMethod === 'phone' ? 'Phone' : 'Email'}
+                      </Text>
+                      <Ionicons name="arrow-forward" size={17} color="#ffffff" style={{ marginLeft: 6 }} />
+                    </>
+                  )}
+                </TouchableOpacity>
+
+                {/* Create Account Link */}
+                <View style={styles.createAccountFooter}>
+                  <Text style={styles.footerNote}>First time using Big Innovation Group Ltd?</Text>
+                  <TouchableOpacity
+                    onPress={() => setRegisterModalVisible(true)}
+                    activeOpacity={0.8}
+                    style={{ marginTop: 4 }}
+                  >
+                    <Text style={styles.createAccountAction}>Create Consumer Account →</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* Copyright Note */}
+            <Text style={styles.bottomCopyright}>
+              © {new Date().getFullYear()} Big Innovation Group Ltd. All rights reserved.
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        {/* ======================================================== */}
+        {/* MODAL 1: CREATE ACCOUNT (Matches Web RegisterPage Fields) */}
+        {/* ======================================================== */}
+        <Modal visible={registerModalVisible} transparent animationType="slide">
+          <View style={styles.sheetOverlay}>
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetHeader}>
+                <View>
+                  <Text style={styles.sheetTitle}>Create Consumer Account</Text>
+                  <Text style={styles.sheetSub}>Join BIG Innovation Group Consumer Network</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setRegisterModalVisible(false)}
+                  style={styles.sheetCloseBtn}
+                >
+                  <Ionicons name="close" size={20} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+                {/* Name Row */}
+                <View style={styles.twoColsRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>First Name *</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      placeholder="e.g. Jean"
+                      placeholderTextColor="#94a3b8"
+                      value={regFirstName}
+                      onChangeText={setRegFirstName}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>Last Name *</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      placeholder="e.g. Paul"
+                      placeholderTextColor="#94a3b8"
+                      value={regLastName}
+                      onChangeText={setRegLastName}
+                    />
+                  </View>
+                </View>
+
+                {/* Phone Number */}
+                <Text style={styles.modalLabel}>Phone Number *</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="250788xxxxxx"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="phone-pad"
+                  value={regPhone}
+                  onChangeText={setRegPhone}
+                />
+
+                {/* Email Address */}
+                <Text style={styles.modalLabel}>Email Address *</Text>
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="yourname@example.com"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={regEmail}
+                  onChangeText={setRegEmail}
+                />
+
+                {/* Password */}
+                <Text style={styles.modalLabel}>Password (Min 6 chars) *</Text>
+                <View style={styles.modalInputWithEye}>
+                  <TextInput
+                    style={styles.modalFlexInput}
+                    placeholder="Enter account password"
+                    placeholderTextColor="#94a3b8"
+                    secureTextEntry={!showRegPassword}
+                    value={regPassword}
+                    onChangeText={setRegPassword}
+                  />
+                  <TouchableOpacity onPress={() => setShowRegPassword(!showRegPassword)}>
+                    <Ionicons
+                      name={showRegPassword ? 'eye-off-outline' : 'eye-outline'}
+                      size={18}
+                      color="#94a3b8"
+                    />
+                  </TouchableOpacity>
+                </View>
+
+                {/* PIN Code Row */}
+                <View style={styles.twoColsRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>PIN Code (4-6 Digits) *</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      placeholder="e.g. 1234"
+                      placeholderTextColor="#94a3b8"
+                      keyboardType="numeric"
+                      secureTextEntry={!showRegPin}
+                      maxLength={6}
+                      value={regPin}
+                      onChangeText={setRegPin}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalLabel}>Confirm PIN *</Text>
+                    <TextInput
+                      style={styles.modalInput}
+                      placeholder="Re-enter PIN"
+                      placeholderTextColor="#94a3b8"
+                      keyboardType="numeric"
+                      secureTextEntry={!showRegPin}
+                      maxLength={6}
+                      value={regConfirmPin}
+                      onChangeText={setRegConfirmPin}
+                    />
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.modalActionBtn, regLoading && { opacity: 0.7 }]}
+                  onPress={handleRegisterSubmit}
+                  disabled={regLoading}
+                >
+                  {regLoading ? (
+                    <ActivityIndicator color="#ffffff" />
+                  ) : (
+                    <Text style={styles.modalActionBtnText}>Create Account</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* ======================================================== */}
+        {/* MODAL 2: FORGOT PASSWORD (Matches Web LoginPage Modal)    */}
+        {/* ======================================================== */}
+        <Modal visible={forgotModalVisible} transparent animationType="fade">
+          <View style={styles.sheetOverlay}>
+            <View style={[styles.sheetContainer, { maxHeight: '70%' }]}>
+              <View style={styles.sheetHeader}>
+                <View>
+                  <Text style={styles.sheetTitle}>Forgot Password?</Text>
+                  <Text style={styles.sheetSub}>Receive a temporary reset password</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setForgotModalVisible(false)}
+                  style={styles.sheetCloseBtn}
+                >
+                  <Ionicons name="close" size={20} color="#64748b" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.modalDesc}>
+                Choose how you want to reset your credentials and enter your details to receive temporary access.
+              </Text>
+
+              {/* Reset Option Choice Tabs */}
+              <View style={styles.forgotTabsRow}>
+                <TouchableOpacity
+                  style={[styles.forgotTab, forgotMethod === 'email' && styles.forgotTabActive]}
+                  onPress={() => {
+                    setForgotMethod('email');
+                    setForgotInput('');
+                  }}
+                >
+                  <Text style={[styles.forgotTabText, forgotMethod === 'email' && styles.forgotTabTextActive]}>
+                    Email Address
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.forgotTab, forgotMethod === 'phone' && styles.forgotTabActive]}
+                  onPress={() => {
+                    setForgotMethod('phone');
+                    setForgotInput('');
+                  }}
+                >
+                  <Text style={[styles.forgotTabText, forgotMethod === 'phone' && styles.forgotTabTextActive]}>
+                    Phone Number
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.modalLabel}>
+                {forgotMethod === 'email' ? 'Registered Email Address' : 'Registered Phone Number'}
+              </Text>
+              <TextInput
+                style={styles.modalInput}
+                placeholder={forgotMethod === 'email' ? 'yourname@example.com' : '250788xxxxxx'}
+                placeholderTextColor="#94a3b8"
+                keyboardType={forgotMethod === 'email' ? 'email-address' : 'phone-pad'}
+                autoCapitalize="none"
+                value={forgotInput}
+                onChangeText={setForgotInput}
+              />
+
+              <TouchableOpacity
+                style={[styles.modalActionBtn, forgotLoading && { opacity: 0.7 }]}
+                onPress={handleForgotSubmit}
+                disabled={forgotLoading}
+              >
+                {forgotLoading ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalActionBtnText}>Send Temporary Password</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
+    </LinearGradient>
+  );
+};
+
+const styles = StyleSheet.create({
+  gradientContainer: {
+    flex: 1,
+  },
+  safeArea: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+  },
+  ambientGlowTop: {
+    position: 'absolute',
+    top: -40,
+    left: -40,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  ambientGlowBottom: {
+    position: 'absolute',
+    bottom: -40,
+    right: -40,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  cardContainer: {
+    backgroundColor: '#ffffff',
+    borderRadius: 24,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  brandSection: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 16,
+    backgroundColor: '#ffffff',
+  },
+  logoImage: {
+    width: 140,
+    height: 50,
+  },
+  brandTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    color: '#065f46',
+    letterSpacing: 1.2,
+    marginTop: 6,
+  },
+  consumerHero: {
+    backgroundColor: '#f0fdf4',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#dcfce7',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#059669',
+    paddingVertical: 3,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    marginBottom: 4,
+  },
+  heroBadgeText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroSubText: {
+    fontSize: 11,
+    color: '#166534',
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  segmentedControl: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    marginHorizontal: 18,
+    marginTop: 18,
+    borderRadius: 12,
+    padding: 4,
+  },
+  segmentTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  segmentTabActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  segmentLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  segmentLabelActive: {
+    color: '#059669',
+    fontWeight: '800',
+  },
+  formSection: {
+    padding: 20,
+  },
+  inputTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
+    marginTop: 8,
+  },
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8fafc',
+    marginBottom: 4,
+  },
+  leadingIcon: {
+    marginRight: 8,
+  },
+  input: {
+    flex: 1,
+    paddingVertical: 12,
+    fontSize: 14,
+    color: '#1e293b',
+  },
+  optionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 10,
+  },
+  rememberOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rememberLabel: {
+    fontSize: 12,
+    color: '#64748b',
+    marginLeft: 6,
+    fontWeight: '600',
+  },
+  forgotLabel: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '700',
+  },
+  primaryActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#059669',
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginTop: 10,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  primaryActionText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  createAccountFooter: {
+    alignItems: 'center',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  footerNote: {
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+  },
+  createAccountAction: {
+    fontSize: 13,
+    color: '#7c3aed',
+    fontWeight: '800',
+  },
+  bottomCopyright: {
+    textAlign: 'center',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.7)',
+    marginTop: 20,
+  },
+  sheetOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+  },
+  sheetContainer: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 22,
+    maxHeight: '90%',
+  },
+  sheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
+  sheetTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1e293b',
+  },
+  sheetSub: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  sheetCloseBtn: {
+    padding: 4,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+  },
+  twoColsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  modalLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 4,
+    marginTop: 8,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#f8fafc',
+  },
+  modalInputWithEye: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8fafc',
+  },
+  modalFlexInput: {
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14,
+  },
+  modalActionBtn: {
+    backgroundColor: '#059669',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  modalActionBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  modalDesc: {
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 14,
+    lineHeight: 18,
+  },
+  forgotTabsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 14,
+  },
+  forgotTab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  forgotTabActive: {
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  forgotTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  forgotTabTextActive: {
+    color: '#059669',
+    fontWeight: '800',
+  },
+});
