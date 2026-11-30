@@ -8,12 +8,36 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  TextInput,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { ordersService } from '../services/apiServices';
 
 const PAGE_SIZE = 10;
+
+const CANCEL_REASONS = [
+  'Changed my mind',
+  'Found a better price elsewhere',
+  'Ordered by mistake',
+  'Delivery taking too long',
+  'Need to modify order',
+  'Financial reasons',
+  'Other',
+];
+
+const statusLabels: Record<string, string> = {
+  pending_payment: 'PENDING PAYMENT',
+  pending: 'PENDING',
+  confirmed: 'PROCEED',
+  processing: 'PROCEED',
+  shipped: 'SHIPPED',
+  delivered: 'DELIVERED',
+  cancelled: 'CANCELLED',
+};
 
 const getPageNumbers = (current: number, total: number): (number | '...')[] => {
   if (total <= 5) {
@@ -28,14 +52,64 @@ const getPageNumbers = (current: number, total: number): (number | '...')[] => {
   return [1, '...', current - 1, current, current + 1, '...', total];
 };
 
+const formatDate = (dateStr?: string) => {
+  if (!dateStr) return 'N/A';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return String(dateStr);
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return String(dateStr);
+  }
+};
+
+const formatPrice = (val: number | string | undefined | null) => {
+  const num = typeof val === 'number' ? val : Number(val) || 0;
+  return `${num.toLocaleString()} RWF`;
+};
+
+const getStatusBadgeStyle = (status?: string) => {
+  const s = String(status || '').toLowerCase();
+  switch (s) {
+    case 'pending':
+    case 'pending_payment':
+      return { bg: '#fef3c7', text: '#b45309', border: '#fde68a' };
+    case 'confirmed':
+    case 'processing':
+      return { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' };
+    case 'shipped':
+      return { bg: '#ecfeff', text: '#0e7490', border: '#a5f3fc' };
+    case 'delivered':
+      return { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0' };
+    case 'cancelled':
+    case 'rejected':
+      return { bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' };
+    case 'completed':
+      return { bg: '#f1f5f9', text: '#334155', border: '#e2e8f0' };
+    default:
+      return { bg: '#f3f4f6', text: '#374151', border: '#e5e7eb' };
+  }
+};
+
 export const MyOrdersScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed' | 'credit'>('all');
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modals state
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [detailsModalVisible, setDetailsModalVisible] = useState(false);
+  const [cancelModalVisible, setCancelModalVisible] = useState(false);
+  const [selectedReason, setSelectedReason] = useState<string>(CANCEL_REASONS[0]);
+  const [additionalNotes, setAdditionalNotes] = useState<string>('');
   const [cancelling, setCancelling] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
 
   const scrollRef = useRef<any>(null);
 
@@ -43,11 +117,20 @@ export const MyOrdersScreen: React.FC = () => {
     setLoading(true);
     try {
       const res = await ordersService.getMyOrders();
-      if (res.data?.orders) {
-        setOrders(res.data.orders);
-      } else if (res.data?.data) {
-        setOrders(res.data.data);
-      }
+      const rawOrders = res.data?.orders || res.data?.data || [];
+      // Filter valid consumer orders matching web OrdersPage.tsx lines 158-167
+      const validOrders = rawOrders.filter((order: any) =>
+        Boolean(
+          order &&
+          order.id &&
+          order.order_number &&
+          order.status &&
+          order.retailer &&
+          order.items &&
+          Array.isArray(order.items)
+        )
+      );
+      setOrders(validOrders);
     } catch (err: any) {
       console.error('[Orders Fetch Error]', err.response?.data || err.message);
       Alert.alert('Orders Notice', 'Could not load orders from server.');
@@ -66,64 +149,87 @@ export const MyOrdersScreen: React.FC = () => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
   };
 
+  const canCancelOrder = (order: any) => {
+    if (!order || !order.status) return false;
+    const s = String(order.status).toLowerCase();
+    return s === 'pending' || s === 'confirmed' || s === 'processing';
+  };
+
   const handleOpenDetails = (order: any) => {
     setSelectedOrder(order);
     setDetailsModalVisible(true);
   };
 
-  const handleCancelOrder = () => {
+  const handleOpenCancel = (order: any) => {
+    setSelectedOrder(order);
+    setSelectedReason(CANCEL_REASONS[0]);
+    setAdditionalNotes('');
+    setCancelModalVisible(true);
+  };
+
+  const handleConfirmCancel = async () => {
     if (!selectedOrder) return;
-    Alert.alert('Cancel Order', 'Are you sure you want to cancel this order?', [
-      { text: 'No' },
+    setCancelling(true);
+    try {
+      const finalReason = additionalNotes.trim()
+        ? `${selectedReason}: ${additionalNotes.trim()}`
+        : selectedReason;
+
+      await ordersService.cancelOrder(selectedOrder.id, finalReason);
+      Alert.alert('Success', 'Order cancelled successfully.');
+      setCancelModalVisible(false);
+      setDetailsModalVisible(false);
+      fetchOrders();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.response?.data?.message || 'Failed to cancel order';
+      Alert.alert('Cancellation Failed', msg);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleConfirmDelivery = (order: any) => {
+    Alert.alert('Confirm Delivery', `Have you received your order ${order.order_number || `ORD-${order.id}`}?`, [
+      { text: 'Not Yet', style: 'cancel' },
       {
-        text: 'Yes, Cancel',
-        style: 'destructive',
+        text: 'Yes, Received',
         onPress: async () => {
-          setCancelling(true);
           try {
-            await ordersService.cancelOrder(selectedOrder.id, 'Customer cancelled from mobile app');
-            Alert.alert('Cancelled', 'Your order has been cancelled.');
+            await ordersService.confirmDelivery(order.id);
+            Alert.alert('Success', 'Delivery confirmed successfully!');
             setDetailsModalVisible(false);
             fetchOrders();
           } catch (err: any) {
-            const msg = err.response?.data?.error || err.response?.data?.message || 'Could not cancel order';
-            Alert.alert('Cancellation Failed', msg);
-          } finally {
-            setCancelling(false);
+            Alert.alert('Notice', err.response?.data?.error || 'Could not confirm delivery');
           }
         },
       },
     ]);
   };
 
-  const handleConfirmDelivery = async () => {
-    if (!selectedOrder) return;
-    try {
-      await ordersService.confirmDelivery(selectedOrder.id);
-      Alert.alert('Success', 'Delivery confirmed!');
-      setDetailsModalVisible(false);
-      fetchOrders();
-    } catch (err: any) {
-      Alert.alert('Notice', err.response?.data?.error || 'Could not confirm delivery');
-    }
-  };
-
+  // Exact Counts Matching Web (OrdersPage.tsx:524-538)
   const allCount = orders.length;
   const activeCount = orders.filter((o) =>
-    ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes((o.status || '').toLowerCase())
+    ['pending', 'confirmed', 'processing', 'shipped'].includes(String(o.status || '').toLowerCase())
   ).length;
-  const completedCount = orders.filter((o) =>
-    ['delivered', 'completed'].includes((o.status || '').toLowerCase())
-  ).length;
+  // NOTE: In web, Completed strictly filters: o.status === 'delivered'
+  const completedCount = orders.filter((o) => String(o.status || '').toLowerCase() === 'delivered').length;
   const creditCount = orders.filter((o) =>
     o.payment_method === 'credit_wallet' || o.paymentMethod === 'credit_wallet'
   ).length;
 
+  // Exact Active Tab Filter Matching Web (OrdersPage.tsx:453-464)
   const filteredOrders = orders.filter((o) => {
-    const s = (o.status || '').toLowerCase();
-    if (activeTab === 'active') return ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes(s);
-    if (activeTab === 'completed') return ['delivered', 'completed'].includes(s);
-    if (activeTab === 'credit') return o.payment_method === 'credit_wallet' || o.paymentMethod === 'credit_wallet';
+    const s = String(o.status || '').toLowerCase();
+    if (activeTab === 'active') {
+      return ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes(s);
+    }
+    if (activeTab === 'completed') {
+      return s === 'delivered';
+    }
+    if (activeTab === 'credit') {
+      return o.payment_method === 'credit_wallet' || o.paymentMethod === 'credit_wallet';
+    }
     return true;
   });
 
@@ -139,13 +245,13 @@ export const MyOrdersScreen: React.FC = () => {
             <Text style={styles.bannerTitle}>My Orders</Text>
             <Text style={styles.bannerSubtitle}>Track and manage your orders</Text>
           </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={fetchOrders}>
+          <TouchableOpacity style={styles.refreshBtn} onPress={fetchOrders} activeOpacity={0.7}>
             <Ionicons name="refresh" size={14} color={Colors.textPrimary} style={{ marginRight: 4 }} />
             <Text style={styles.refreshBtnText}>Refresh</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Filter Tabs with Full Counts Matching Web */}
+        {/* Filter Tabs */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsRow}>
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'all' && styles.tabItemActive]}
@@ -189,112 +295,158 @@ export const MyOrdersScreen: React.FC = () => {
           {loading && orders.length === 0 ? (
             <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: 30 }} />
           ) : filteredOrders.length === 0 ? (
-            <Text style={styles.emptyText}>No orders found in this section.</Text>
+            <View style={styles.emptyCard}>
+              <Ionicons name="cart-outline" size={48} color="#cbd5e1" />
+              <Text style={styles.emptyText}>No orders found in this section</Text>
+            </View>
           ) : (
             <>
-              {paginatedOrders.map((order) => {
-                const statusStr = (order.status || 'pending').toLowerCase();
+              {paginatedOrders.map((order, index) => {
+                const statusStr = String(order.status || 'pending').toLowerCase();
+                const badgeStyle = getStatusBadgeStyle(order.status);
+                const orderItems = order.items || order.orderItems || [];
+                const itemCount = orderItems.length || 1;
+
+                // Step number for active orders
                 let stepNum = 1;
                 if (['confirmed', 'processing'].includes(statusStr)) stepNum = 2;
                 if (statusStr === 'shipped') stepNum = 3;
-                if (['delivered', 'completed'].includes(statusStr)) stepNum = 4;
+                if (statusStr === 'delivered') stepNum = 4;
+
+                const isCancelledOrRejected = statusStr === 'cancelled' || statusStr === 'rejected';
+                const cancellationReasonText = order.rejection_reason || order.cancellation_reason || '';
+                const showCancellationBanner = isCancelledOrRejected && cancellationReasonText.length > 0;
 
                 return (
-                  <View key={order.id} style={styles.orderCard}>
+                  <View key={`${order.id}-${index}`} style={styles.orderCard}>
+                    {/* Top Row: Order Details */}
                     <View style={styles.orderTopRow}>
+                      {/* Col 1: Order Number & Date */}
                       <View style={styles.orderNumberCol}>
                         <Text style={styles.orderLabel}>Order</Text>
-                        <Text style={styles.orderNumber}>{order.order_number || `ORD-${order.id}`}</Text>
-                        <Text style={styles.orderDate}>
-                          {order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Recent'}
+                        <Text style={styles.orderNumber} numberOfLines={1}>
+                          {order.order_number || `ORD-${order.id}`}
                         </Text>
+                        <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
                       </View>
 
+                      {/* Col 2: Retailer */}
                       <View style={styles.retailerCol}>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          <Ionicons name="storefront" size={14} color="#64748b" style={{ marginRight: 4 }} />
-                          <Text style={styles.orderStoreName}>{order.retailer?.name || order.retailer?.shopName || 'Linked Store'}</Text>
+                          <Ionicons name="storefront" size={13} color="#722ed1" style={{ marginRight: 4 }} />
+                          <Text style={styles.orderStoreName} numberOfLines={1}>
+                            {order.retailer?.name || order.retailer?.shopName || 'Store'}
+                          </Text>
                         </View>
-                        <Text style={styles.orderItemCount}>
-                          {order.items?.length || order.orderItems?.length || 1} item(s)
-                        </Text>
+                        <Text style={styles.orderItemCount}>{itemCount} item(s)</Text>
                       </View>
 
+                      {/* Col 3: Status & Payment Badges */}
                       <View style={styles.orderStatusCol}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                          <View style={styles.completedBadge}>
-                            <Text style={styles.completedBadgeText}>{statusStr.toUpperCase()}</Text>
-                          </View>
-                          <View style={styles.nfcBadge}>
-                            <Text style={styles.nfcBadgeText}>{order.payment_method || order.paymentMethod || 'Wallet'}</Text>
-                          </View>
+                        <View style={[styles.statusBadge, { backgroundColor: badgeStyle.bg, borderColor: badgeStyle.border }]}>
+                          <Text style={[styles.statusBadgeText, { color: badgeStyle.text }]}>
+                            {statusLabels[statusStr] || statusStr.toUpperCase()}
+                          </Text>
                         </View>
+                        {Boolean(order.payment_method) ? (
+                          <View style={styles.paymentBadge}>
+                            <Text style={styles.paymentBadgeText}>{String(order.payment_method)}</Text>
+                          </View>
+                        ) : null}
                       </View>
 
+                      {/* Col 4: Total & Action Links (View + Cancel) */}
                       <View style={styles.orderPriceCol}>
-                        <Text style={styles.orderTotalText}>
-                          {(order.total || order.totalAmount || 0).toLocaleString()} RWF
-                        </Text>
-                        <TouchableOpacity
-                          style={styles.viewLinkRow}
-                          activeOpacity={0.7}
-                          onPress={() => handleOpenDetails(order)}
-                        >
-                          <Ionicons name="eye-outline" size={13} color="#3b82f6" style={{ marginRight: 2 }} />
-                          <Text style={styles.viewLinkText}>View</Text>
-                        </TouchableOpacity>
+                        <Text style={styles.orderTotalText}>{formatPrice(order.total || order.totalAmount || 0)}</Text>
+                        <View style={styles.actionLinksRow}>
+                          <TouchableOpacity
+                            style={styles.viewLinkRow}
+                            activeOpacity={0.7}
+                            onPress={() => handleOpenDetails(order)}
+                          >
+                            <Ionicons name="eye-outline" size={13} color="#3b82f6" style={{ marginRight: 2 }} />
+                            <Text style={styles.viewLinkText}>View</Text>
+                          </TouchableOpacity>
+
+                          {/* Cancel Button on Card Matching Web */}
+                          {canCancelOrder(order) ? (
+                            <TouchableOpacity
+                              style={styles.cancelLinkRow}
+                              activeOpacity={0.7}
+                              onPress={() => handleOpenCancel(order)}
+                            >
+                              <Ionicons name="close-circle-outline" size={13} color="#ef4444" style={{ marginRight: 2 }} />
+                              <Text style={styles.cancelLinkText}>Cancel</Text>
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
                       </View>
                     </View>
 
-                    {/* 4-Node Delivery Timeline */}
-                    <View style={styles.timelineContainer}>
-                      <View style={styles.timelineTrack} />
-
-                      <View style={styles.timelineNodeItem}>
-                        <View style={[styles.timelineCircle, stepNum >= 1 && styles.timelineCircleActive]}>
-                          <Ionicons name="time-outline" size={12} color={stepNum >= 1 ? '#ffffff' : '#94a3b8'} />
+                    {/* Cancellation/Rejection Banner */}
+                    {showCancellationBanner ? (
+                      <View style={styles.cancellationBanner}>
+                        <Ionicons name="alert-circle" size={16} color="#ef4444" style={{ marginRight: 6, marginTop: 1 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.cancellationTitle}>
+                            Cancelled {order.rejection_reason ? 'by Retailer' : 'by You'}
+                          </Text>
+                          <Text style={styles.cancellationReason}>{cancellationReasonText}</Text>
                         </View>
-                        <Text style={[styles.timelineNodeLabel, stepNum >= 1 && styles.timelineNodeLabelActive]}>
-                          Pending
-                        </Text>
                       </View>
+                    ) : null}
 
-                      <View style={styles.timelineNodeItem}>
-                        <View style={[styles.timelineCircle, stepNum >= 2 && styles.timelineCircleActive]}>
-                          <Ionicons name="checkmark" size={12} color={stepNum >= 2 ? '#ffffff' : '#94a3b8'} />
-                        </View>
-                        <Text style={[styles.timelineNodeLabel, stepNum >= 2 && styles.timelineNodeLabelActive]}>
-                          Proceed
-                        </Text>
-                      </View>
+                    {/* Progress Step for Active Orders (Hide if cancelled or delivered) */}
+                    {!isCancelledOrRejected && statusStr !== 'delivered' ? (
+                      <View style={styles.timelineContainer}>
+                        <View style={styles.timelineTrack} />
 
-                      <View style={styles.timelineNodeItem}>
-                        <View style={[styles.timelineCircle, stepNum >= 3 && styles.timelineCircleActive]}>
-                          <Ionicons name="car-outline" size={12} color={stepNum >= 3 ? '#ffffff' : '#94a3b8'} />
+                        <View style={styles.timelineNodeItem}>
+                          <View style={[styles.timelineCircle, stepNum >= 1 && styles.timelineCircleActive]}>
+                            <Ionicons name="time-outline" size={11} color={stepNum >= 1 ? '#ffffff' : '#94a3b8'} />
+                          </View>
+                          <Text style={[styles.timelineNodeLabel, stepNum >= 1 && styles.timelineNodeLabelActive]}>
+                            Pending
+                          </Text>
                         </View>
-                        <Text style={[styles.timelineNodeLabel, stepNum >= 3 && styles.timelineNodeLabelActive]}>
-                          Shipped
-                        </Text>
-                      </View>
 
-                      <View style={styles.timelineNodeItem}>
-                        <View style={[styles.timelineCircle, stepNum >= 4 && styles.timelineCircleActive]}>
-                          <Ionicons name="checkmark-done" size={12} color={stepNum >= 4 ? '#ffffff' : '#94a3b8'} />
+                        <View style={styles.timelineNodeItem}>
+                          <View style={[styles.timelineCircle, stepNum >= 2 && styles.timelineCircleActive]}>
+                            <Ionicons name="checkmark" size={11} color={stepNum >= 2 ? '#ffffff' : '#94a3b8'} />
+                          </View>
+                          <Text style={[styles.timelineNodeLabel, stepNum >= 2 && styles.timelineNodeLabelActive]}>
+                            Proceed
+                          </Text>
                         </View>
-                        <Text style={[styles.timelineNodeLabel, stepNum >= 4 && styles.timelineNodeLabelActive]}>
-                          Delivered
-                        </Text>
+
+                        <View style={styles.timelineNodeItem}>
+                          <View style={[styles.timelineCircle, stepNum >= 3 && styles.timelineCircleActive]}>
+                            <Ionicons name="car-outline" size={11} color={stepNum >= 3 ? '#ffffff' : '#94a3b8'} />
+                          </View>
+                          <Text style={[styles.timelineNodeLabel, stepNum >= 3 && styles.timelineNodeLabelActive]}>
+                            Shipped
+                          </Text>
+                        </View>
+
+                        <View style={styles.timelineNodeItem}>
+                          <View style={[styles.timelineCircle, stepNum >= 4 && styles.timelineCircleActive]}>
+                            <Ionicons name="checkmark-done" size={11} color={stepNum >= 4 ? '#ffffff' : '#94a3b8'} />
+                          </View>
+                          <Text style={[styles.timelineNodeLabel, stepNum >= 4 && styles.timelineNodeLabelActive]}>
+                            Delivered
+                          </Text>
+                        </View>
                       </View>
-                    </View>
+                    ) : null}
                   </View>
                 );
               })}
 
-              {/* Pagination Bar Matching Web Exactly */}
-              {filteredOrders.length > PAGE_SIZE && (
+              {/* Pagination Bar Matching Web */}
+              {filteredOrders.length > PAGE_SIZE ? (
                 <View style={styles.paginationCard}>
                   <Text style={styles.paginationSummary}>
-                    Showing {(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, filteredOrders.length)} of {filteredOrders.length} orders
+                    Showing {((currentPage - 1) * PAGE_SIZE + 1).toString()} - {Math.min(currentPage * PAGE_SIZE, filteredOrders.length).toString()} of {filteredOrders.length.toString()} orders
                   </Text>
 
                   <View style={styles.paginationRow}>
@@ -357,80 +509,403 @@ export const MyOrdersScreen: React.FC = () => {
                     </TouchableOpacity>
                   </View>
                 </View>
-              )}
+              ) : null}
             </>
           )}
         </View>
       </ScrollView>
 
-      {/* Order Details Modal */}
+      {/* FULL ORDER DETAILS MODAL (Matching Web Completely) */}
       <Modal visible={detailsModalVisible} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
           <View style={styles.detailsModalCard}>
+            {/* Modal Header */}
             <View style={styles.modalHeaderRow}>
-              <View>
-                <Text style={styles.modalOrderNumber}>{selectedOrder?.order_number || `ORD-${selectedOrder?.id}`}</Text>
-                <Text style={styles.modalOrderDate}>
-                  Status: <Text style={{ fontWeight: '800', color: Colors.primary }}>{selectedOrder?.status?.toUpperCase()}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons name="bag-handle" size={20} color={Colors.primary} style={{ marginRight: 8 }} />
+                <Text style={styles.modalOrderNumber} numberOfLines={1}>
+                  Order Details - {selectedOrder?.order_number || `ORD-${selectedOrder?.id}`}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setDetailsModalVisible(false)}>
+              <TouchableOpacity onPress={() => setDetailsModalVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 300 }} showsVerticalScrollIndicator={false}>
-              <View style={styles.detailSectionBox}>
-                <Text style={styles.detailSectionTitle}>Retailer & Delivery Info</Text>
-                <Text style={styles.detailRowText}>
-                  Store: <Text style={{ fontWeight: '700' }}>{selectedOrder?.retailer?.name || selectedOrder?.retailer?.shopName || 'Store'}</Text>
-                </Text>
-                {selectedOrder?.packager && (
-                  <Text style={styles.detailRowText}>Packager: {selectedOrder.packager.name} ({selectedOrder.packager.phone})</Text>
-                )}
-                {selectedOrder?.shipperName && (
-                  <Text style={styles.detailRowText}>
-                    Shipper: {selectedOrder.shipperName} ({selectedOrder.shipperPhone}) • Plate: {selectedOrder.vehiclePlate}
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.detailSectionBox}>
-                <Text style={styles.detailSectionTitle}>Items Ordered</Text>
-                {(selectedOrder?.items || selectedOrder?.orderItems || []).map((item: any, idx: number) => (
-                  <View key={idx} style={styles.modalItemRow}>
-                    <Text style={{ flex: 1, fontSize: 13, color: Colors.textPrimary }}>
-                      {item.product_name || item.product?.name || 'Product'} x{item.quantity}
-                    </Text>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.textPrimary }}>
-                      {((item.unit_price || item.price || 0) * item.quantity).toLocaleString()} RWF
-                    </Text>
+            <ScrollView style={{ maxHeight: 480 }} showsVerticalScrollIndicator={false}>
+              {selectedOrder ? (
+                <>
+                  {/* Status & Payment Top Card */}
+                  <View style={styles.statusPaymentCard}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.sectionLabelSmall}>Order Status</Text>
+                      <View
+                        style={[
+                          styles.statusBadgeLarge,
+                          {
+                            backgroundColor: getStatusBadgeStyle(selectedOrder.status).bg,
+                            borderColor: getStatusBadgeStyle(selectedOrder.status).border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusBadgeTextLarge,
+                            { color: getStatusBadgeStyle(selectedOrder.status).text },
+                          ]}
+                        >
+                          {statusLabels[String(selectedOrder.status || '').toLowerCase()] || String(selectedOrder.status || 'UNKNOWN').toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.sectionLabelSmall}>Payment Method</Text>
+                      <Text style={styles.paymentMethodValue}>
+                        {selectedOrder.payment_method || 'N/A'}
+                      </Text>
+                      {Boolean(selectedOrder.meter_id && selectedOrder.meter_id !== 'N/A') ? (
+                        <Text style={styles.meterText}>Meter: {selectedOrder.meter_id}</Text>
+                      ) : null}
+                    </View>
                   </View>
-                ))}
-                <View style={styles.modalTotalRow}>
-                  <Text style={{ fontSize: 14, fontWeight: '800' }}>Grand Total:</Text>
-                  <Text style={{ fontSize: 16, fontWeight: '900', color: Colors.primary }}>
-                    {(selectedOrder?.total || selectedOrder?.totalAmount || 0).toLocaleString()} RWF
-                  </Text>
-                </View>
-              </View>
+
+                  {/* Cancellation / Rejection Banner */}
+                  {(selectedOrder.status === 'cancelled' || selectedOrder.status === 'rejected') &&
+                    Boolean(selectedOrder.cancellation_reason || selectedOrder.rejection_reason) ? (
+                      <View style={styles.cancellationBannerModal}>
+                        <Ionicons name="alert-circle" size={18} color="#ef4444" style={{ marginRight: 8, marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.cancellationTitleModal}>
+                            Cancelled {selectedOrder.rejection_reason ? 'by Retailer' : 'by You'}
+                          </Text>
+                          <Text style={styles.cancellationReasonModal}>
+                            {selectedOrder.rejection_reason || selectedOrder.cancellation_reason}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
+
+                  {/* Order Timeline (Matching Web) */}
+                  <View style={styles.detailSectionCard}>
+                    <Text style={styles.detailCardTitle}>Order Timeline</Text>
+                    <View style={styles.timelineList}>
+                      {/* Node 1: Placed */}
+                      <View style={styles.timelineItemRow}>
+                        <View style={[styles.timelineDot, { backgroundColor: '#10b981' }]} />
+                        <View style={styles.timelineItemContent}>
+                          <Text style={styles.timelineItemTitle}>Order Placed</Text>
+                          <Text style={styles.timelineItemDate}>{formatDate(selectedOrder.created_at)}</Text>
+                        </View>
+                      </View>
+
+                      {/* Node 2: Packed */}
+                      {Boolean(selectedOrder.packager) ? (
+                        <View style={styles.timelineItemRow}>
+                          <View style={[styles.timelineDot, { backgroundColor: '#3b82f6' }]} />
+                          <View style={styles.timelineItemContent}>
+                            <Text style={styles.timelineItemTitle}>Order Packed</Text>
+                            <Text style={styles.timelineItemDate}>
+                              {selectedOrder.packager.packed_at
+                                ? formatDate(selectedOrder.packager.packed_at)
+                                : 'Processing'}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : null}
+
+                      {/* Node 3: Shipped */}
+                      {Boolean(selectedOrder.shipperName) ? (
+                        <View style={styles.timelineItemRow}>
+                          <View style={[styles.timelineDot, { backgroundColor: '#8b5cf6' }]} />
+                          <View style={styles.timelineItemContent}>
+                            <Text style={styles.timelineItemTitle}>Order Shipped</Text>
+                            <Text style={styles.timelineItemDate}>In transit</Text>
+                            <Text style={styles.timelineItemSubtext}>
+                              Shipper: {selectedOrder.shipperName} • {selectedOrder.shipperPhone || 'N/A'}
+                            </Text>
+                            <Text style={styles.timelineItemSubtext}>
+                              Plate No.: {selectedOrder.vehiclePlate || 'N/A'}
+                            </Text>
+                          </View>
+                        </View>
+                      ) : null}
+
+                      {/* Node 4: Delivered */}
+                      {selectedOrder.status === 'delivered' ? (
+                        <View style={styles.timelineItemRow}>
+                          <View style={[styles.timelineDot, { backgroundColor: '#10b981' }]} />
+                          <View style={styles.timelineItemContent}>
+                            <Text style={styles.timelineItemTitle}>Delivered</Text>
+                            <Text style={styles.timelineItemDate}>{formatDate(selectedOrder.updated_at)}</Text>
+                          </View>
+                        </View>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {/* Store Information */}
+                  {Boolean(selectedOrder.retailer) ? (
+                    <View style={styles.detailSectionCard}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                        <Ionicons name="storefront" size={15} color="#722ed1" style={{ marginRight: 6 }} />
+                        <Text style={styles.detailCardTitle}>Store Information</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Store Name:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A'}</Text>
+                      </View>
+                      {Boolean(selectedOrder.retailer?.location) ? (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Location:</Text>
+                          <Text style={styles.infoValue}>{selectedOrder.retailer.location}</Text>
+                        </View>
+                      ) : null}
+                      {Boolean(selectedOrder.retailer?.phone) ? (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Phone:</Text>
+                          <Text style={styles.infoValue}>{selectedOrder.retailer.phone}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
+                  {/* Packager Information */}
+                  {Boolean(selectedOrder.packager) ? (
+                    <View style={styles.detailSectionCard}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                        <Ionicons name="people" size={15} color="#3b82f6" style={{ marginRight: 6 }} />
+                        <Text style={styles.detailCardTitle}>Packager Information</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Name:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.packager.name || 'N/A'}</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Phone:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.packager.phone || 'N/A'}</Text>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* Shipper Information */}
+                  {Boolean(selectedOrder.shipperName) ? (
+                    <View style={styles.detailSectionCard}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                        <Ionicons name="car" size={15} color="#8b5cf6" style={{ marginRight: 6 }} />
+                        <Text style={styles.detailCardTitle}>Shipper Information</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Name:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.shipperName}</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Phone:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.shipperPhone || 'N/A'}</Text>
+                      </View>
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Vehicle:</Text>
+                        <Text style={styles.infoValue}>{selectedOrder.vehiclePlate || 'N/A'}</Text>
+                      </View>
+                    </View>
+                  ) : null}
+
+                  {/* Retailer Notes */}
+                  {Boolean(selectedOrder.notes) ? (
+                    <View style={[styles.detailSectionCard, { backgroundColor: '#fffbe6', borderColor: '#ffe58f' }]}>
+                      <Text style={[styles.detailCardTitle, { color: '#d48806' }]}>Retailer Notes</Text>
+                      <Text style={{ fontSize: 12, color: '#874d00', fontStyle: 'italic' }}>
+                        {selectedOrder.notes}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* Delivery Address */}
+                  {Boolean(selectedOrder.delivery_address) ? (
+                    <View style={styles.detailSectionCard}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                        <Ionicons name="location" size={15} color="#ef4444" style={{ marginRight: 6 }} />
+                        <Text style={styles.detailCardTitle}>Delivery Address</Text>
+                      </View>
+                      <Text style={{ fontSize: 13, color: Colors.textPrimary }}>
+                        {selectedOrder.delivery_address}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {/* Order Items */}
+                  <View style={styles.detailSectionCard}>
+                    <Text style={styles.detailCardTitle}>
+                      Items ({(selectedOrder.items || selectedOrder.orderItems || []).length})
+                    </Text>
+                    {(selectedOrder.items || selectedOrder.orderItems || []).map((item: any, idx: number) => {
+                      const itemName = item.product_name || item.product?.name || 'Product';
+                      const unitPrice = item.unit_price || item.price || 0;
+                      const itemTotal = item.total || unitPrice * item.quantity;
+
+                      return (
+                        <View key={item.id || idx} style={styles.itemRowContainer}>
+                          <View style={styles.itemImagePlaceholder}>
+                            {Boolean(item.image) ? (
+                              <Image source={{ uri: item.image }} style={styles.itemImage} />
+                            ) : (
+                              <Ionicons name="cube-outline" size={20} color="#94a3b8" />
+                            )}
+                          </View>
+                          <View style={{ flex: 1, paddingHorizontal: 8 }}>
+                            <Text style={styles.itemNameText}>{itemName}</Text>
+                            <Text style={styles.itemQtyPriceText}>
+                              {formatPrice(unitPrice)} × {item.quantity}
+                            </Text>
+                          </View>
+                          <Text style={styles.itemTotalText}>{formatPrice(itemTotal)}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  {/* Order Summary & Totals */}
+                  <View style={styles.detailSectionCard}>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Subtotal</Text>
+                      <Text style={styles.summaryValue}>{formatPrice(selectedOrder.subtotal || selectedOrder.total || 0)}</Text>
+                    </View>
+                    {Boolean(selectedOrder.delivery_fee && Number(selectedOrder.delivery_fee) > 0) ? (
+                      <View style={styles.summaryRow}>
+                        <Text style={styles.summaryLabel}>Delivery Fee</Text>
+                        <Text style={styles.summaryValue}>{formatPrice(selectedOrder.delivery_fee)}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.summaryRow}>
+                      <Text style={[styles.summaryLabel, { color: Colors.textMuted }]}>Tax (18% VAT included)</Text>
+                      <Text style={[styles.summaryValue, { color: Colors.textMuted }]}>
+                        {formatPrice(
+                          Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18)
+                        )}
+                      </Text>
+                    </View>
+                    <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: '#e2e8f0', paddingTop: 8, marginTop: 4 }]}>
+                      <Text style={styles.summaryTotalLabel}>Total</Text>
+                      <Text style={styles.summaryTotalValue}>{formatPrice(selectedOrder.total || 0)}</Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
             </ScrollView>
 
-            <View style={styles.modalActionsRow}>
-              {selectedOrder?.status?.toLowerCase() === 'shipped' && (
-                <TouchableOpacity style={styles.confirmDeliveryBtn} onPress={handleConfirmDelivery}>
-                  <Text style={styles.confirmDeliveryText}>Confirm Delivery</Text>
+            {/* Modal Actions Footer */}
+            <View style={styles.modalActionsFooter}>
+              {selectedOrder?.status === 'shipped' ? (
+                <TouchableOpacity
+                  style={styles.confirmDeliveryModalBtn}
+                  onPress={() => handleConfirmDelivery(selectedOrder)}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={16} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Text style={styles.confirmDeliveryModalText}>Confirm Delivery</Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
 
-              {['pending', 'confirmed'].includes(selectedOrder?.status?.toLowerCase()) && (
-                <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelOrder} disabled={cancelling}>
-                  <Text style={styles.cancelBtnText}>{cancelling ? 'Cancelling...' : 'Cancel Order'}</Text>
+              {canCancelOrder(selectedOrder) ? (
+                <TouchableOpacity
+                  style={styles.cancelModalBtn}
+                  onPress={() => {
+                    handleOpenCancel(selectedOrder);
+                  }}
+                >
+                  <Ionicons name="close-circle-outline" size={16} color="#dc2626" style={{ marginRight: 4 }} />
+                  <Text style={styles.cancelModalText}>Cancel Order</Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
+
+              <TouchableOpacity
+                style={styles.closeModalBtn}
+                onPress={() => setDetailsModalVisible(false)}
+              >
+                <Text style={styles.closeModalText}>Close</Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
+      </Modal>
+
+      {/* CANCEL ORDER MODAL (Matching Web Modal & Reasons) */}
+      <Modal visible={cancelModalVisible} transparent animationType="fade">
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={styles.cancelModalCard}>
+            <View style={styles.cancelModalHeader}>
+              <Ionicons name="alert-circle" size={24} color="#ef4444" style={{ marginRight: 8 }} />
+              <Text style={styles.cancelModalTitle}>Cancel Order</Text>
+            </View>
+
+            <View style={styles.cancelWarningBox}>
+              <Text style={styles.cancelWarningTitle}>Are you sure you want to cancel this order?</Text>
+              <Text style={styles.cancelWarningDesc}>
+                Order: {selectedOrder?.order_number || `ORD-${selectedOrder?.id}`} • Total:{' '}
+                {formatPrice(selectedOrder?.total || 0)}
+              </Text>
+            </View>
+
+            <Text style={styles.inputSectionLabel}>Reason for Cancellation</Text>
+            <ScrollView style={{ maxHeight: 160 }} showsVerticalScrollIndicator={false}>
+              {CANCEL_REASONS.map((reason) => {
+                const isSelected = selectedReason === reason;
+                return (
+                  <TouchableOpacity
+                    key={reason}
+                    style={[styles.reasonOptionItem, isSelected && styles.reasonOptionItemSelected]}
+                    onPress={() => setSelectedReason(reason)}
+                    activeOpacity={0.7}
+                  >
+                    <Ionicons
+                      name={isSelected ? 'radio-button-on' : 'radio-button-off'}
+                      size={18}
+                      color={isSelected ? Colors.primary : '#94a3b8'}
+                      style={{ marginRight: 8 }}
+                    />
+                    <Text style={[styles.reasonOptionText, isSelected && styles.reasonOptionTextSelected]}>
+                      {reason}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={[styles.inputSectionLabel, { marginTop: 12 }]}>Additional Notes (Optional)</Text>
+            <TextInput
+              style={styles.cancelNotesInput}
+              placeholder="Any additional information..."
+              placeholderTextColor="#94a3b8"
+              value={additionalNotes}
+              onChangeText={setAdditionalNotes}
+              multiline
+              numberOfLines={3}
+            />
+
+            <View style={styles.cancelModalActions}>
+              <TouchableOpacity
+                style={styles.keepOrderBtn}
+                onPress={() => setCancelModalVisible(false)}
+                disabled={cancelling}
+              >
+                <Text style={styles.keepOrderText}>Keep Order</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.confirmCancelBtn}
+                onPress={handleConfirmCancel}
+                disabled={cancelling}
+              >
+                {cancelling ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <Text style={styles.confirmCancelText}>Confirm Cancellation</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -500,10 +975,15 @@ const styles = StyleSheet.create({
     color: '#3b82f6',
     fontWeight: '800',
   },
+  emptyCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+  },
   emptyText: {
     textAlign: 'center',
     color: Colors.textMuted,
-    marginTop: 40,
+    marginTop: 12,
     fontSize: 13,
   },
   ordersList: {
@@ -512,10 +992,10 @@ const styles = StyleSheet.create({
   orderCard: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
-    padding: 16,
+    padding: 14,
     borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 14,
+    borderColor: '#e2e8f0',
+    marginBottom: 12,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.04,
@@ -527,8 +1007,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-    paddingBottom: 14,
+    borderBottomColor: '#f1f5f9',
+    paddingBottom: 10,
   },
   orderNumberCol: {
     flex: 1.1,
@@ -563,61 +1043,99 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   orderStatusCol: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  completedBadge: {
-    backgroundColor: '#f1f5f9',
-    paddingVertical: 3,
+  statusBadge: {
+    paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 4,
-    marginRight: 4,
+    borderWidth: 1,
+    marginBottom: 4,
   },
-  completedBadgeText: {
+  statusBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: Colors.textSecondary,
   },
-  nfcBadge: {
+  paymentBadge: {
     backgroundColor: '#e0f2fe',
-    paddingVertical: 3,
+    paddingVertical: 2,
     paddingHorizontal: 6,
     borderRadius: 4,
   },
-  nfcBadgeText: {
+  paymentBadgeText: {
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0284c7',
   },
   orderPriceCol: {
     alignItems: 'flex-end',
+    minWidth: 80,
   },
   orderTotalText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '900',
     color: '#059669',
+  },
+  actionLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+    gap: 8,
   },
   viewLinkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
+    paddingVertical: 2,
+    paddingHorizontal: 4,
   },
   viewLinkText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#3b82f6',
   },
+  cancelLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 2,
+    paddingHorizontal: 4,
+  },
+  cancelLinkText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#ef4444',
+  },
+  cancellationBanner: {
+    flexDirection: 'row',
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 8,
+    padding: 8,
+    marginTop: 10,
+  },
+  cancellationTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#991b1b',
+  },
+  cancellationReason: {
+    fontSize: 11,
+    color: '#b91c1c',
+    marginTop: 2,
+  },
   timelineContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 14,
+    marginTop: 12,
     position: 'relative',
     paddingHorizontal: 10,
   },
   timelineTrack: {
     position: 'absolute',
-    top: 10,
+    top: 9,
     left: 20,
     right: 20,
     height: 2,
@@ -629,9 +1147,9 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   timelineCircle: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     backgroundColor: '#ffffff',
     borderWidth: 2,
     borderColor: '#cbd5e1',
@@ -644,99 +1162,13 @@ const styles = StyleSheet.create({
     borderColor: '#10b981',
   },
   timelineNodeLabel: {
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
     color: '#94a3b8',
   },
   timelineNodeLabelActive: {
     color: '#065f46',
     fontWeight: '800',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  detailsModalCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 20,
-  },
-  modalHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  modalOrderNumber: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  modalOrderDate: {
-    fontSize: 12,
-    color: Colors.textMuted,
-  },
-  detailSectionBox: {
-    backgroundColor: '#f8fafc',
-    padding: 12,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  detailSectionTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  detailRowText: {
-    fontSize: 12,
-    color: Colors.textPrimary,
-    marginVertical: 2,
-  },
-  modalItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  modalTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 10,
-  },
-  modalActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  confirmDeliveryBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    marginRight: 8,
-  },
-  confirmDeliveryText: {
-    color: '#ffffff',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  cancelBtn: {
-    backgroundColor: '#fee2e2',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  cancelBtnText: {
-    color: '#b91c1c',
-    fontSize: 13,
-    fontWeight: '700',
   },
   paginationCard: {
     alignItems: 'center',
@@ -748,11 +1180,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 3,
-    elevation: 1,
   },
   paginationSummary: {
     fontSize: 12,
@@ -763,63 +1190,407 @@ const styles = StyleSheet.create({
   paginationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 6,
   },
   pageNavBtn: {
-    width: 36,
-    height: 36,
+    width: 32,
+    height: 32,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#e2e8f0',
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   pageNavBtnDisabled: {
-    borderColor: '#e2e8f0',
-    backgroundColor: '#f8fafc',
     opacity: 0.4,
+    backgroundColor: '#f8fafc',
   },
   pageNumberBtn: {
-    minWidth: 36,
-    height: 36,
-    paddingHorizontal: 8,
+    minWidth: 32,
+    height: 32,
+    paddingHorizontal: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: '#e2e8f0',
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
   pageNumberBtnActive: {
-    backgroundColor: '#10b981',
-    borderColor: '#10b981',
-    shadowColor: '#10b981',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3,
-    elevation: 2,
+    backgroundColor: '#3b82f6',
+    borderColor: '#3b82f6',
   },
   pageNumberText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#475569',
   },
   pageNumberTextActive: {
     color: '#ffffff',
-    fontWeight: '900',
   },
   ellipsisWrap: {
-    minWidth: 26,
-    height: 36,
+    width: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ellipsisText: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#94a3b8',
-    letterSpacing: 1.5,
+    letterSpacing: 1,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  detailsModalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    maxHeight: '90%',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    marginBottom: 10,
+  },
+  modalOrderNumber: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  statusPaymentCard: {
+    flexDirection: 'row',
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  sectionLabelSmall: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    fontWeight: '700',
+  },
+  statusBadgeLarge: {
+    alignSelf: 'flex-start',
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  statusBadgeTextLarge: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  paymentMethodValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  meterText: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  cancellationBannerModal: {
+    flexDirection: 'row',
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 10,
+  },
+  cancellationTitleModal: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#991b1b',
+  },
+  cancellationReasonModal: {
+    fontSize: 11,
+    color: '#b91c1c',
+    marginTop: 2,
+  },
+  detailSectionCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 10,
+  },
+  detailCardTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginBottom: 8,
+  },
+  timelineList: {
+    paddingLeft: 6,
+  },
+  timelineItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+  },
+  timelineDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    marginTop: 4,
+    marginRight: 10,
+  },
+  timelineItemContent: {
+    flex: 1,
+  },
+  timelineItemTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  timelineItemDate: {
+    fontSize: 10,
+    color: Colors.textMuted,
+    marginTop: 1,
+  },
+  timelineItemSubtext: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  infoLabel: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  infoValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  itemRowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  itemImagePlaceholder: {
+    width: 40,
+    height: 40,
+    borderRadius: 6,
+    backgroundColor: '#f1f5f9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 6,
+  },
+  itemNameText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  itemQtyPriceText: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  itemTotalText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 3,
+  },
+  summaryLabel: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  summaryValue: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  summaryTotalLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  summaryTotalValue: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#059669',
+  },
+  modalActionsFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    marginTop: 8,
+    gap: 8,
+  },
+  confirmDeliveryModalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#10b981',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  confirmDeliveryModalText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  cancelModalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fee2e2',
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  cancelModalText: {
+    color: '#b91c1c',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  closeModalBtn: {
+    backgroundColor: '#f1f5f9',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  closeModalText: {
+    color: Colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  cancelModalCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 18,
+  },
+  cancelModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  cancelModalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#991b1b',
+  },
+  cancelWarningBox: {
+    backgroundColor: '#fffbe6',
+    borderWidth: 1,
+    borderColor: '#ffe58f',
+    borderRadius: 8,
+    padding: 10,
+    marginBottom: 12,
+  },
+  cancelWarningTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#d48806',
+  },
+  cancelWarningDesc: {
+    fontSize: 11,
+    color: '#874d00',
+    marginTop: 2,
+  },
+  inputSectionLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+    marginBottom: 6,
+  },
+  reasonOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+    marginBottom: 4,
+  },
+  reasonOptionItemSelected: {
+    backgroundColor: '#f0fdf4',
+    borderColor: '#86efac',
+  },
+  reasonOptionText: {
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  reasonOptionTextSelected: {
+    fontWeight: '700',
+    color: '#15803d',
+  },
+  cancelNotesInput: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    padding: 8,
+    fontSize: 12,
+    color: Colors.textPrimary,
+    textAlignVertical: 'top',
+    height: 60,
+  },
+  cancelModalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    marginTop: 14,
+    gap: 8,
+  },
+  keepOrderBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: '#f1f5f9',
+  },
+  keepOrderText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  confirmCancelBtn: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: '#dc2626',
+    minWidth: 120,
+    alignItems: 'center',
+  },
+  confirmCancelText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
   },
 });
