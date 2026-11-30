@@ -11,8 +11,8 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'medium', showSubti
   const isLarge = size === 'large';
   const isHeader = size === 'header';
 
-  const logoHeight = isSmall ? 36 : isLarge ? 64 : isHeader ? 52 : 44;
-  const logoWidth = isSmall ? 90 : isLarge ? 160 : isHeader ? 140 : 110;
+  const logoHeight = isSmall ? 36 : isLarge ? 64 : isHeader ? 36 : 44;
+  const logoWidth = isSmall ? 90 : isLarge ? 160 : isHeader ? 110 : 110;
 
   return (
     <View style={styles.container}>
@@ -52,12 +52,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   imageWrapHeader: {
-    height: 44,
+    height: 34,
     justifyContent: 'center',
     overflow: 'hidden',
   },
   logoImageHeader: {
-    transform: [{ scale: 1.45 }],
+    transform: [{ scale: 1.25 }],
   },
   subtitle: {
     fontSize: 10,
@@ -72,10 +72,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   subtitleHeader: {
-    fontSize: 10.5,
+    fontSize: 9,
     fontWeight: '900',
-    letterSpacing: 1.4,
-    marginTop: 3,
+    letterSpacing: 1.1,
+    marginTop: 1,
     color: '#047857',
     textShadowColor: 'rgba(4, 120, 87, 0.25)',
     textShadowOffset: { width: 0, height: 1 },

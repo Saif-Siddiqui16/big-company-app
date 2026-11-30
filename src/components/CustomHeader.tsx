@@ -25,7 +25,7 @@ export const CustomHeader: React.FC<CustomHeaderProps> = ({
   const userInitial = (userName || 'C').charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
       <View style={styles.container}>
         {/* Left: Hamburger Menu Button */}
         <TouchableOpacity
@@ -84,7 +84,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
     borderBottomColor: '#f1f5f9',
-    paddingTop: Platform.OS === 'android' ? 24 : 0,
     elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
@@ -92,7 +91,7 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
   },
   container: {
-    height: 68,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
