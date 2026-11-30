@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { ordersService } from '../services/apiServices';
 
+const PAGE_SIZE = 10;
+
+const getPageNumbers = (current: number, total: number): (number | '...')[] => {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  if (current <= 3) {
+    return [1, 2, 3, 4, '...', total];
+  }
+  if (current >= total - 2) {
+    return [1, '...', total - 3, total - 2, total - 1, total];
+  }
+  return [1, '...', current - 1, current, current + 1, '...', total];
+};
+
 export const MyOrdersScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed' | 'credit'>('all');
   const [orders, setOrders] = useState<any[]>([]);
@@ -20,14 +35,14 @@ export const MyOrdersScreen: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [detailsModalVisible, setDetailsModalVisible] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const scrollRef = useRef<any>(null);
 
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      let statusParam: string | undefined = undefined;
-      if (activeTab === 'completed') statusParam = 'delivered';
-
-      const res = await ordersService.getMyOrders({ status: statusParam });
+      const res = await ordersService.getMyOrders();
       if (res.data?.orders) {
         setOrders(res.data.orders);
       } else if (res.data?.data) {
@@ -43,7 +58,13 @@ export const MyOrdersScreen: React.FC = () => {
 
   useEffect(() => {
     fetchOrders();
-  }, [activeTab]);
+  }, []);
+
+  const handleTabChange = (tab: 'all' | 'active' | 'completed' | 'credit') => {
+    setActiveTab(tab);
+    setCurrentPage(1);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   const handleOpenDetails = (order: any) => {
     setSelectedOrder(order);
@@ -87,16 +108,31 @@ export const MyOrdersScreen: React.FC = () => {
     }
   };
 
+  const allCount = orders.length;
+  const activeCount = orders.filter((o) =>
+    ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes((o.status || '').toLowerCase())
+  ).length;
+  const completedCount = orders.filter((o) =>
+    ['delivered', 'completed'].includes((o.status || '').toLowerCase())
+  ).length;
+  const creditCount = orders.filter((o) =>
+    o.payment_method === 'credit_wallet' || o.paymentMethod === 'credit_wallet'
+  ).length;
+
   const filteredOrders = orders.filter((o) => {
-    if (activeTab === 'active') return ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes(o.status?.toLowerCase());
-    if (activeTab === 'completed') return ['delivered', 'completed'].includes(o.status?.toLowerCase());
+    const s = (o.status || '').toLowerCase();
+    if (activeTab === 'active') return ['pending', 'pending_payment', 'confirmed', 'processing', 'shipped'].includes(s);
+    if (activeTab === 'completed') return ['delivered', 'completed'].includes(s);
     if (activeTab === 'credit') return o.payment_method === 'credit_wallet' || o.paymentMethod === 'credit_wallet';
     return true;
   });
 
+  const totalPages = Math.ceil(filteredOrders.length / PAGE_SIZE) || 1;
+  const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header Banner */}
         <View style={styles.headerBanner}>
           <View>
@@ -109,31 +145,42 @@ export const MyOrdersScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Filter Tabs */}
+        {/* Filter Tabs with Full Counts Matching Web */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsRow}>
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'all' && styles.tabItemActive]}
-            onPress={() => setActiveTab('all')}
+            onPress={() => handleTabChange('all')}
           >
-            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>All Orders ({orders.length})</Text>
+            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
+              All Orders ({allCount})
+            </Text>
           </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'active' && styles.tabItemActive]}
-            onPress={() => setActiveTab('active')}
+            onPress={() => handleTabChange('active')}
           >
-            <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>Active</Text>
+            <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>
+              Active ({activeCount})
+            </Text>
           </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'completed' && styles.tabItemActive]}
-            onPress={() => setActiveTab('completed')}
+            onPress={() => handleTabChange('completed')}
           >
-            <Text style={[styles.tabText, activeTab === 'completed' && styles.tabTextActive]}>Completed</Text>
+            <Text style={[styles.tabText, activeTab === 'completed' && styles.tabTextActive]}>
+              Completed ({completedCount})
+            </Text>
           </TouchableOpacity>
+
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'credit' && styles.tabItemActive]}
-            onPress={() => setActiveTab('credit')}
+            onPress={() => handleTabChange('credit')}
           >
-            <Text style={[styles.tabText, activeTab === 'credit' && styles.tabTextActive]}>Credit Orders</Text>
+            <Text style={[styles.tabText, activeTab === 'credit' && styles.tabTextActive]}>
+              Credit Orders ({creditCount})
+            </Text>
           </TouchableOpacity>
         </ScrollView>
 
@@ -144,103 +191,174 @@ export const MyOrdersScreen: React.FC = () => {
           ) : filteredOrders.length === 0 ? (
             <Text style={styles.emptyText}>No orders found in this section.</Text>
           ) : (
-            filteredOrders.map((order) => {
-              const statusStr = (order.status || 'pending').toLowerCase();
-              let stepNum = 1;
-              if (['confirmed', 'processing'].includes(statusStr)) stepNum = 2;
-              if (statusStr === 'shipped') stepNum = 3;
-              if (['delivered', 'completed'].includes(statusStr)) stepNum = 4;
+            <>
+              {paginatedOrders.map((order) => {
+                const statusStr = (order.status || 'pending').toLowerCase();
+                let stepNum = 1;
+                if (['confirmed', 'processing'].includes(statusStr)) stepNum = 2;
+                if (statusStr === 'shipped') stepNum = 3;
+                if (['delivered', 'completed'].includes(statusStr)) stepNum = 4;
 
-              return (
-                <View key={order.id} style={styles.orderCard}>
-                  <View style={styles.orderTopRow}>
-                    <View style={styles.orderNumberCol}>
-                      <Text style={styles.orderLabel}>Order</Text>
-                      <Text style={styles.orderNumber}>{order.order_number || `ORD-${order.id}`}</Text>
-                      <Text style={styles.orderDate}>
-                        {order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Recent'}
-                      </Text>
-                    </View>
-
-                    <View style={styles.retailerCol}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Ionicons name="storefront" size={14} color="#64748b" style={{ marginRight: 4 }} />
-                        <Text style={styles.orderStoreName}>{order.retailer?.name || order.retailer?.shopName || 'Linked Store'}</Text>
+                return (
+                  <View key={order.id} style={styles.orderCard}>
+                    <View style={styles.orderTopRow}>
+                      <View style={styles.orderNumberCol}>
+                        <Text style={styles.orderLabel}>Order</Text>
+                        <Text style={styles.orderNumber}>{order.order_number || `ORD-${order.id}`}</Text>
+                        <Text style={styles.orderDate}>
+                          {order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Recent'}
+                        </Text>
                       </View>
-                      <Text style={styles.orderItemCount}>
-                        {order.items?.length || order.orderItems?.length || 1} item(s)
-                      </Text>
-                    </View>
 
-                    <View style={styles.orderStatusCol}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                        <View style={styles.completedBadge}>
-                          <Text style={styles.completedBadgeText}>{statusStr.toUpperCase()}</Text>
+                      <View style={styles.retailerCol}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <Ionicons name="storefront" size={14} color="#64748b" style={{ marginRight: 4 }} />
+                          <Text style={styles.orderStoreName}>{order.retailer?.name || order.retailer?.shopName || 'Linked Store'}</Text>
                         </View>
-                        <View style={styles.nfcBadge}>
-                          <Text style={styles.nfcBadgeText}>{order.payment_method || order.paymentMethod || 'Wallet'}</Text>
+                        <Text style={styles.orderItemCount}>
+                          {order.items?.length || order.orderItems?.length || 1} item(s)
+                        </Text>
+                      </View>
+
+                      <View style={styles.orderStatusCol}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                          <View style={styles.completedBadge}>
+                            <Text style={styles.completedBadgeText}>{statusStr.toUpperCase()}</Text>
+                          </View>
+                          <View style={styles.nfcBadge}>
+                            <Text style={styles.nfcBadgeText}>{order.payment_method || order.paymentMethod || 'Wallet'}</Text>
+                          </View>
                         </View>
+                      </View>
+
+                      <View style={styles.orderPriceCol}>
+                        <Text style={styles.orderTotalText}>
+                          {(order.total || order.totalAmount || 0).toLocaleString()} RWF
+                        </Text>
+                        <TouchableOpacity
+                          style={styles.viewLinkRow}
+                          activeOpacity={0.7}
+                          onPress={() => handleOpenDetails(order)}
+                        >
+                          <Ionicons name="eye-outline" size={13} color="#3b82f6" style={{ marginRight: 2 }} />
+                          <Text style={styles.viewLinkText}>View</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
 
-                    <View style={styles.orderPriceCol}>
-                      <Text style={styles.orderTotalText}>
-                        {(order.total || order.totalAmount || 0).toLocaleString()} RWF
-                      </Text>
-                      <TouchableOpacity
-                        style={styles.viewLinkRow}
-                        activeOpacity={0.7}
-                        onPress={() => handleOpenDetails(order)}
-                      >
-                        <Ionicons name="eye-outline" size={13} color="#3b82f6" style={{ marginRight: 2 }} />
-                        <Text style={styles.viewLinkText}>View</Text>
-                      </TouchableOpacity>
+                    {/* 4-Node Delivery Timeline */}
+                    <View style={styles.timelineContainer}>
+                      <View style={styles.timelineTrack} />
+
+                      <View style={styles.timelineNodeItem}>
+                        <View style={[styles.timelineCircle, stepNum >= 1 && styles.timelineCircleActive]}>
+                          <Ionicons name="time-outline" size={12} color={stepNum >= 1 ? '#ffffff' : '#94a3b8'} />
+                        </View>
+                        <Text style={[styles.timelineNodeLabel, stepNum >= 1 && styles.timelineNodeLabelActive]}>
+                          Pending
+                        </Text>
+                      </View>
+
+                      <View style={styles.timelineNodeItem}>
+                        <View style={[styles.timelineCircle, stepNum >= 2 && styles.timelineCircleActive]}>
+                          <Ionicons name="checkmark" size={12} color={stepNum >= 2 ? '#ffffff' : '#94a3b8'} />
+                        </View>
+                        <Text style={[styles.timelineNodeLabel, stepNum >= 2 && styles.timelineNodeLabelActive]}>
+                          Proceed
+                        </Text>
+                      </View>
+
+                      <View style={styles.timelineNodeItem}>
+                        <View style={[styles.timelineCircle, stepNum >= 3 && styles.timelineCircleActive]}>
+                          <Ionicons name="car-outline" size={12} color={stepNum >= 3 ? '#ffffff' : '#94a3b8'} />
+                        </View>
+                        <Text style={[styles.timelineNodeLabel, stepNum >= 3 && styles.timelineNodeLabelActive]}>
+                          Shipped
+                        </Text>
+                      </View>
+
+                      <View style={styles.timelineNodeItem}>
+                        <View style={[styles.timelineCircle, stepNum >= 4 && styles.timelineCircleActive]}>
+                          <Ionicons name="checkmark-done" size={12} color={stepNum >= 4 ? '#ffffff' : '#94a3b8'} />
+                        </View>
+                        <Text style={[styles.timelineNodeLabel, stepNum >= 4 && styles.timelineNodeLabelActive]}>
+                          Delivered
+                        </Text>
+                      </View>
                     </View>
                   </View>
+                );
+              })}
 
-                  {/* 4-Node Delivery Timeline */}
-                  <View style={styles.timelineContainer}>
-                    <View style={styles.timelineTrack} />
+              {/* Pagination Bar Matching Web Exactly */}
+              {filteredOrders.length > PAGE_SIZE && (
+                <View style={styles.paginationCard}>
+                  <Text style={styles.paginationSummary}>
+                    Showing {(currentPage - 1) * PAGE_SIZE + 1} - {Math.min(currentPage * PAGE_SIZE, filteredOrders.length)} of {filteredOrders.length} orders
+                  </Text>
 
-                    <View style={styles.timelineNodeItem}>
-                      <View style={[styles.timelineCircle, stepNum >= 1 && styles.timelineCircleActive]}>
-                        <Ionicons name="time-outline" size={12} color={stepNum >= 1 ? '#ffffff' : '#94a3b8'} />
-                      </View>
-                      <Text style={[styles.timelineNodeLabel, stepNum >= 1 && styles.timelineNodeLabelActive]}>
-                        Pending
-                      </Text>
-                    </View>
+                  <View style={styles.paginationRow}>
+                    {/* Previous Button */}
+                    <TouchableOpacity
+                      style={[styles.pageNavBtn, currentPage === 1 && styles.pageNavBtnDisabled]}
+                      onPress={() => {
+                        if (currentPage > 1) {
+                          setCurrentPage(currentPage - 1);
+                          scrollRef.current?.scrollTo({ y: 0, animated: true });
+                        }
+                      }}
+                      disabled={currentPage === 1}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="chevron-back" size={16} color={currentPage === 1 ? '#cbd5e1' : '#1e293b'} />
+                    </TouchableOpacity>
 
-                    <View style={styles.timelineNodeItem}>
-                      <View style={[styles.timelineCircle, stepNum >= 2 && styles.timelineCircleActive]}>
-                        <Ionicons name="checkmark" size={12} color={stepNum >= 2 ? '#ffffff' : '#94a3b8'} />
-                      </View>
-                      <Text style={[styles.timelineNodeLabel, stepNum >= 2 && styles.timelineNodeLabelActive]}>
-                        Proceed
-                      </Text>
-                    </View>
+                    {/* Page Numbers */}
+                    {getPageNumbers(currentPage, totalPages).map((p, idx) => {
+                      if (p === '...') {
+                        return (
+                          <View key={`ellipsis-${idx}`} style={styles.ellipsisWrap}>
+                            <Text style={styles.ellipsisText}>•••</Text>
+                          </View>
+                        );
+                      }
+                      const pageNum = Number(p);
+                      const isActive = pageNum === currentPage;
+                      return (
+                        <TouchableOpacity
+                          key={`page-${pageNum}`}
+                          style={[styles.pageNumberBtn, isActive && styles.pageNumberBtnActive]}
+                          onPress={() => {
+                            setCurrentPage(pageNum);
+                            scrollRef.current?.scrollTo({ y: 0, animated: true });
+                          }}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.pageNumberText, isActive && styles.pageNumberTextActive]}>
+                            {pageNum}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
 
-                    <View style={styles.timelineNodeItem}>
-                      <View style={[styles.timelineCircle, stepNum >= 3 && styles.timelineCircleActive]}>
-                        <Ionicons name="car-outline" size={12} color={stepNum >= 3 ? '#ffffff' : '#94a3b8'} />
-                      </View>
-                      <Text style={[styles.timelineNodeLabel, stepNum >= 3 && styles.timelineNodeLabelActive]}>
-                        Shipped
-                      </Text>
-                    </View>
-
-                    <View style={styles.timelineNodeItem}>
-                      <View style={[styles.timelineCircle, stepNum >= 4 && styles.timelineCircleActive]}>
-                        <Ionicons name="checkmark-done" size={12} color={stepNum >= 4 ? '#ffffff' : '#94a3b8'} />
-                      </View>
-                      <Text style={[styles.timelineNodeLabel, stepNum >= 4 && styles.timelineNodeLabelActive]}>
-                        Delivered
-                      </Text>
-                    </View>
+                    {/* Next Button */}
+                    <TouchableOpacity
+                      style={[styles.pageNavBtn, currentPage === totalPages && styles.pageNavBtnDisabled]}
+                      onPress={() => {
+                        if (currentPage < totalPages) {
+                          setCurrentPage(currentPage + 1);
+                          scrollRef.current?.scrollTo({ y: 0, animated: true });
+                        }
+                      }}
+                      disabled={currentPage === totalPages}
+                      activeOpacity={0.7}
+                    >
+                      <Ionicons name="chevron-forward" size={16} color={currentPage === totalPages ? '#cbd5e1' : '#1e293b'} />
+                    </TouchableOpacity>
                   </View>
                 </View>
-              );
-            })
+              )}
+            </>
           )}
         </View>
       </ScrollView>
@@ -619,5 +737,89 @@ const styles = StyleSheet.create({
     color: '#b91c1c',
     fontSize: 13,
     fontWeight: '700',
+  },
+  paginationCard: {
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 12,
+    marginTop: 10,
+    marginBottom: 24,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  paginationSummary: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '600',
+    marginBottom: 12,
+  },
+  paginationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  pageNavBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageNavBtnDisabled: {
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    opacity: 0.4,
+  },
+  pageNumberBtn: {
+    minWidth: 36,
+    height: 36,
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageNumberBtnActive: {
+    backgroundColor: '#10b981',
+    borderColor: '#10b981',
+    shadowColor: '#10b981',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  pageNumberText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  pageNumberTextActive: {
+    color: '#ffffff',
+    fontWeight: '900',
+  },
+  ellipsisWrap: {
+    minWidth: 26,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ellipsisText: {
+    fontSize: 12,
+    color: '#94a3b8',
+    letterSpacing: 1.5,
   },
 });
