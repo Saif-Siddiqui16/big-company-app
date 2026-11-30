@@ -221,6 +221,9 @@ export const profileService = {
   getStats: () =>
     api.get(API_ENDPOINTS.PROFILE.STATS),
 
+  getActivity: () =>
+    api.get(API_ENDPOINTS.PROFILE.ACTIVITY),
+
   getPreferences: () =>
     api.get(API_ENDPOINTS.PROFILE.PREFERENCES),
 

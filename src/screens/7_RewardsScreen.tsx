@@ -11,79 +11,171 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
-import { rewardsService, walletService } from '../services/apiServices';
+import { rewardsService, gasService, profileService } from '../services/apiServices';
+
+interface GasMeterItem {
+  id: string | number;
+  meterNumber: string;
+  meter_number?: string;
+  type?: string;
+  meter_type?: string;
+  model?: string;
+}
+
+interface RewardTransactionItem {
+  id: string | number;
+  type: string;
+  points: number;
+  description: string;
+  created_at: string;
+  meter_id?: string;
+  order_amount?: number;
+  order_id?: string;
+}
 
 export const RewardsScreen: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'history' | 'leaderboard'>('overview');
+  // Tabs: 'overview' | 'history' (matching the Web Portal)
+  const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  // Modals
-  const [sendToMeterModalVisible, setSendToMeterModalVisible] = useState(false);
-  const [redeemModalVisible, setRedeemModalVisible] = useState(false);
-
-  // Rewards State
+  // Rewards State (Matching Web data schema)
   const [gasRewardBalance, setGasRewardBalance] = useState<number>(0);
-  const [lifetimePoints, setLifetimePoints] = useState<number>(0);
+  const [lifetimeGas, setLifetimeGas] = useState<number>(0);
   const [gasRewardWalletId, setGasRewardWalletId] = useState<string>('');
   const [referralCode, setReferralCode] = useState<string>('');
+  const [history, setHistory] = useState<RewardTransactionItem[]>([]);
+  const [registeredMeters, setRegisteredMeters] = useState<GasMeterItem[]>([]);
 
-  // Modal Inputs
-  const [sendVolume, setSendVolume] = useState('');
+  // Send to Meter Modal State
+  const [sendToMeterModalVisible, setSendToMeterModalVisible] = useState(false);
+  const [sendMeterType, setSendMeterType] = useState<'LORA_NB' | 'GPRS'>('LORA_NB');
   const [sendMeterNumber, setSendMeterNumber] = useState('');
-  const [redeemPoints, setRedeemPoints] = useState('');
-  const [inputFriendCode, setInputFriendCode] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [sendPhone, setSendPhone] = useState('');
 
-  // Live Lists
-  const [history, setHistory] = useState<any[]>([]);
-  const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  // STS Token Dialog Modal State
+  const [tokenModalVisible, setTokenModalVisible] = useState(false);
+  const [generatedToken, setGeneratedToken] = useState('');
+  const [tokenAmountSent, setTokenAmountSent] = useState('');
+  const [tokenTargetMeter, setTokenTargetMeter] = useState('');
+
+  // Share / Copy Link feedback
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const consumerWebLink = referralCode
+    ? `https://big.co.rw/consumer?ref=${referralCode}`
+    : 'https://big.co.rw/consumer';
 
   const fetchRewardsData = useCallback(async () => {
     try {
-      // 1. Rewards Balance
-      const balanceRes = await rewardsService.getBalance();
-      if (balanceRes.data) {
-        const bal = balanceRes.data.balance ?? balanceRes.data.gasRewardBalance ?? balanceRes.data.gas_reward_volume;
-        if (bal !== undefined) setGasRewardBalance(Number(bal));
-        const lifetime = balanceRes.data.lifetime ?? balanceRes.data.lifetimePoints ?? balanceRes.data.total_gas_earned;
-        if (lifetime !== undefined) setLifetimePoints(Number(lifetime));
-        if (balanceRes.data.walletId || balanceRes.data.gasRewardWalletId || balanceRes.data.phone) {
-          setGasRewardWalletId(balanceRes.data.walletId || balanceRes.data.gasRewardWalletId || balanceRes.data.phone);
+      // 1. Fetch Real Balance directly from /store/gas/rewards/balance
+      try {
+        const balanceRes = await rewardsService.getBalance();
+        if (balanceRes.data?.success && balanceRes.data?.data) {
+          const totalUnits = Number(balanceRes.data.data.total_units ?? 0);
+          setGasRewardBalance(totalUnits);
+          setLifetimeGas(totalUnits);
+        } else if (balanceRes.data) {
+          const totalUnits = Number(
+            balanceRes.data.total_units ?? (balanceRes.data.points ? balanceRes.data.points * 0.01 : 0)
+          );
+          setGasRewardBalance(totalUnits);
+          setLifetimeGas(totalUnits);
         }
+      } catch (e) {
+        console.warn('[RewardsScreen] Balance fetch error:', e);
       }
 
-      // 2. Referral Code
-      const refRes = await rewardsService.getReferralCode();
-      if (refRes.data) {
-        const code = refRes.data.code || refRes.data.referral_code || refRes.data.referralCode;
-        if (code) setReferralCode(code);
+      // 2. Fetch User Profile to get exact Reward Wallet ID
+      try {
+        const profileRes = await profileService.getProfile();
+        if (profileRes.data?.success && profileRes.data?.data) {
+          const profileData = profileRes.data.data;
+          const rId = profileData.gas_reward_wallet_id || profileData.phone || profileData.phone_number || '';
+          if (rId) {
+            setGasRewardWalletId(rId);
+            setSendPhone((prev) => (prev ? prev : rId));
+          }
+        }
+      } catch (e) {
+        console.warn('[RewardsScreen] Profile fetch error:', e);
       }
 
-      // 3. History
-      const histRes = await rewardsService.getHistory(30);
-      if (histRes.data) {
-        const list = Array.isArray(histRes.data) ? histRes.data : histRes.data.history || histRes.data.rows || [];
-        setHistory(list);
+      // 3. Fetch Referral Code
+      try {
+        const refRes = await rewardsService.getReferralCode();
+        if (refRes.data?.success && refRes.data?.data?.referral_code) {
+          setReferralCode(refRes.data.data.referral_code);
+        } else if (refRes.data?.referral_code || refRes.data?.code) {
+          setReferralCode(refRes.data.referral_code || refRes.data.code);
+        }
+      } catch (e) {
+        console.warn('[RewardsScreen] Referral fetch error:', e);
       }
 
-      // 4. Leaderboard
-      const leadRes = await rewardsService.getLeaderboard('all');
-      if (leadRes.data) {
-        const list = Array.isArray(leadRes.data) ? leadRes.data : leadRes.data.leaderboard || [];
-        setLeaderboard(list);
+      // 4. Fetch History directly from /store/gas/rewards/history
+      try {
+        const histRes = await rewardsService.getHistory(50);
+        if (histRes.data?.success && histRes.data?.data?.transactions) {
+          const rawList = histRes.data.data.transactions;
+          const mapped: RewardTransactionItem[] = rawList.map((item: any) => {
+            let fType = item.type || 'earned';
+            if (item.type === 'purchase_reward' || item.type === 'purchase') fType = 'purchase';
+            if (item.type === 'sent' || item.type === 'redemption') fType = 'sent';
+            return {
+              id: item.id?.toString() || String(Math.random()),
+              type: fType,
+              points: item.points || 0,
+              description: item.description || 'Gas reward',
+              created_at: item.created_at || new Date().toISOString(),
+              meter_id: item.meter_id,
+              order_amount: item.order_amount,
+              order_id: item.order_id,
+            };
+          });
+          setHistory(mapped);
+        } else if (Array.isArray(histRes.data?.transactions)) {
+          setHistory(histRes.data.transactions);
+        } else if (Array.isArray(histRes.data)) {
+          setHistory(histRes.data);
+        }
+      } catch (e) {
+        console.warn('[RewardsScreen] History fetch error:', e);
+      }
+
+      // 5. Fetch Registered Gas Meters for easy selection in modal
+      try {
+        const metersRes = await gasService.getGasMeters();
+        const rawMeters = metersRes.data?.data || metersRes.data;
+        if (Array.isArray(rawMeters)) {
+          setRegisteredMeters(rawMeters);
+          if (rawMeters.length > 0 && !sendMeterNumber) {
+            const firstMeter = rawMeters[0];
+            const num = firstMeter.meterNumber || firstMeter.meter_number || '';
+            const mType = (firstMeter.type || firstMeter.meter_type || '').toUpperCase();
+            if (num) setSendMeterNumber(num);
+            if (mType.includes('GPRS')) setSendMeterType('GPRS');
+            else setSendMeterType('LORA_NB');
+          }
+        }
+      } catch (e) {
+        console.warn('[RewardsScreen] Gas meters fetch error:', e);
       }
     } catch (err: any) {
-      console.warn('[RewardsScreen] Failed to fetch rewards data:', err?.message || err);
+      console.warn('[RewardsScreen] Overall fetch failed:', err?.message || err);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [sendMeterNumber]);
 
   useEffect(() => {
     fetchRewardsData();
@@ -94,24 +186,67 @@ export const RewardsScreen: React.FC = () => {
     fetchRewardsData();
   };
 
-  const handleShareReferral = async () => {
+  const handleShareLink = async () => {
     try {
       await Share.share({
-        message: `Join BIG Innovation Group and earn 12% free cooking gas on every supermarket purchase! Use my referral code: ${referralCode} when registering: https://big.co.rw`,
+        title: 'Join Big Innovation Group Ltd',
+        message: `Earn free cooking gas with every purchase at BIG stores! Use my link to join: ${consumerWebLink}`,
+        url: consumerWebLink,
       });
     } catch (e) {
-      console.log(e);
+      console.log('Share dismissed or cancelled:', e);
     }
   };
 
+  const handleCopyLink = () => {
+    setCopiedLink(true);
+    Alert.alert(
+      'Link Ready to Share',
+      `${consumerWebLink}\n\nShare this link with your friends and family to earn free gas rewards!`,
+      [
+        {
+          text: 'Share Now',
+          onPress: handleShareLink,
+        },
+        {
+          text: 'OK',
+          onPress: () => {
+            setTimeout(() => setCopiedLink(false), 2000);
+          },
+        },
+      ]
+    );
+  };
+
   const handleSendToMeterSubmit = async () => {
-    const vol = Number(sendVolume);
-    if (vol > gasRewardBalance || vol <= 0) {
-      Alert.alert('Invalid Volume', 'Volume cannot exceed your available reward balance.');
+    const vol = parseFloat(sendAmount);
+
+    if (isNaN(vol) || vol <= 0) {
+      Alert.alert('Validation Error', 'Please enter a valid gas amount.');
+      return;
+    }
+    if (vol < 0.1) {
+      Alert.alert('Minimum Transfer Amount', 'Minimum transfer amount is 0.1 M³.');
+      return;
+    }
+    const decimals = vol.toString().split('.')[1];
+    if (decimals && decimals.length > 1) {
+      Alert.alert('Precision Error', 'Only one decimal precision is allowed (e.g. 0.1, 0.4 M³).');
+      return;
+    }
+    if (vol > gasRewardBalance) {
+      Alert.alert(
+        'Insufficient Balance',
+        `Transfer amount cannot exceed your available reward balance (${gasRewardBalance.toFixed(4)} M³).`
+      );
       return;
     }
     if (!sendMeterNumber.trim()) {
-      Alert.alert('Validation Error', 'Please enter a target meter number.');
+      Alert.alert('Validation Error', 'Please enter a recipient meter number.');
+      return;
+    }
+    if (!sendPhone.trim()) {
+      Alert.alert('Validation Error', 'Please enter an SMS phone number to receive the confirmation.');
       return;
     }
 
@@ -120,73 +255,57 @@ export const RewardsScreen: React.FC = () => {
       const res = await rewardsService.sendToMeter({
         meterId: sendMeterNumber.trim(),
         amount: vol,
-        meterType: 'TOKEN',
-        phone: gasRewardWalletId,
+        meterType: sendMeterType,
+        phone: sendPhone.trim(),
       });
 
-      const tokenReceived = res.data?.data?.token || res.data?.token;
-      if (tokenReceived) {
-        Alert.alert(
-          'Free Gas Token Generated!',
-          `STS Token:\n${tokenReceived}\n\nEnter this code into your meter keypad.`
-        );
+      if (res.data?.success) {
+        const { token, amount, meterNumber } = res.data.data || {};
+        setSendToMeterModalVisible(false);
+        setSendAmount('');
+
+        if (token) {
+          setGeneratedToken(token);
+          setTokenAmountSent(`${vol} M³`);
+          setTokenTargetMeter(meterNumber || sendMeterNumber.trim());
+          setTokenModalVisible(true);
+        } else {
+          Alert.alert(
+            'Reward Sent Successfully!',
+            res.data.message || `Successfully sent ${vol} M³ to Meter ${sendMeterNumber.trim()}.`
+          );
+        }
+
+        // Refresh live data
+        fetchRewardsData();
       } else {
-        Alert.alert(
-          'Gas Sent Successfully',
-          res.data?.message || `A free gas STS token for ${vol} M³ has been sent via SMS to ${gasRewardWalletId}.`
-        );
+        Alert.alert('Transfer Error', res.data?.error || 'Failed to send rewards to meter.');
       }
-      setSendToMeterModalVisible(false);
-      fetchRewardsData();
     } catch (err: any) {
-      const errMsg = err?.response?.data?.message || err?.message || 'Failed to send gas to meter.';
-      Alert.alert('Request Failed', errMsg);
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to send gas rewards to meter.';
+      Alert.alert('Transfer Failed', errMsg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleRedeemSubmit = async () => {
-    const pts = Number(redeemPoints);
-    if (pts > gasRewardBalance || pts <= 0) {
-      Alert.alert('Invalid Points', 'Points cannot exceed your available reward balance.');
-      return;
-    }
-
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return 'N/A';
     try {
-      setSubmitting(true);
-      const res = await rewardsService.redeemRewards(pts);
-      Alert.alert(
-        'Redeemed to Wallet!',
-        res.data?.message || `Successfully converted ${pts} M³ into cash inside your Dashboard Wallet.`
-      );
-      setRedeemModalVisible(false);
-      fetchRewardsData();
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || err?.message || 'Failed to redeem reward points.';
-      Alert.alert('Redeem Failed', errMsg);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleApplyFriendCode = async () => {
-    if (!inputFriendCode.trim()) {
-      Alert.alert('Validation Error', 'Please enter a friend referral code.');
-      return;
-    }
-
-    try {
-      setSubmitting(true);
-      const res = await rewardsService.applyReferralCode(inputFriendCode.trim());
-      Alert.alert('Referral Applied!', res.data?.message || 'Referral bonus applied successfully!');
-      setInputFriendCode('');
-      fetchRewardsData();
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || err?.message || 'Failed to apply referral code.';
-      Alert.alert('Referral Error', errMsg);
-    } finally {
-      setSubmitting(false);
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return dateString;
+      return date.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return dateString;
     }
   };
 
@@ -195,116 +314,197 @@ export const RewardsScreen: React.FC = () => {
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[Colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#6366f1']} />}
     >
-      {/* Rewards Hero Banner (Green Gradient) */}
-      <LinearGradient colors={['#10b981', '#047857']} style={styles.heroCard}>
-        <View style={styles.heroHeaderRow}>
-          <Text style={styles.heroSub}>Available Gas Rewards Balance</Text>
-          <View style={styles.verifiedIdChip}>
-            <Ionicons name="call-outline" size={12} color="#ffffff" style={{ marginRight: 3 }} />
-            <Text style={styles.verifiedIdText}>ID: {gasRewardWalletId}</Text>
+      {/* 1. Header Hero Card (Spacious Mobile Layout - Zero Overlap) */}
+      <LinearGradient colors={['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
+        {/* Top Header: Title & Subtitle */}
+        <View style={styles.heroHeader}>
+          <View style={styles.fireIconWrap}>
+            <Ionicons name="flame" size={24} color="#fbbf24" />
+          </View>
+          <View style={styles.heroTitleWrap}>
+            <Text style={styles.heroTitle}>Gas Rewards</Text>
+            <Text style={styles.heroSubtitle}>Earn free gas with every purchase</Text>
           </View>
         </View>
 
-        <Text style={styles.heroPointsValue}>{Number(gasRewardBalance).toFixed(2)} M³</Text>
-        <Text style={styles.heroFoot}>Lifetime Accumulated: {Number(lifetimePoints).toFixed(2)} M³ Free Gas</Text>
+        {/* Center Balance Display - Glass Showcase */}
+        <View style={styles.balanceShowcaseBox}>
+          <View style={styles.balanceInfoCol}>
+            <Text style={styles.balanceLabel}>AVAILABLE GAS REWARDS</Text>
+            <View style={styles.balanceValueRow}>
+              <Text style={styles.balanceValue}>{gasRewardBalance.toFixed(4)}</Text>
+              <Text style={styles.balanceUnitBadge}>M³</Text>
+            </View>
+            <Text style={styles.balanceSub}>Cubic Meters</Text>
+          </View>
+        </View>
 
-        <View style={styles.heroActionsRow}>
-          <TouchableOpacity style={styles.heroActionBtn} activeOpacity={0.8} onPress={() => setSendToMeterModalVisible(true)}>
-            <Ionicons name="send" size={14} color="#059669" style={{ marginRight: 4 }} />
-            <Text style={styles.heroActionBtnText}>Send Gas to Meter</Text>
-          </TouchableOpacity>
+        {/* Action & Reward ID Row */}
+        <View style={styles.heroActionRow}>
+          {/* Reward ID Pill */}
+          <View style={styles.rewardIdPill}>
+            <Text style={styles.rewardIdLabel}>Your Reward ID</Text>
+            <Text style={styles.rewardIdValue}>{gasRewardWalletId || '...'}</Text>
+          </View>
 
+          {/* Send to Meter Button */}
           <TouchableOpacity
-            style={[styles.heroActionBtn, { backgroundColor: 'rgba(255,255,255,0.22)' }]}
-            activeOpacity={0.8}
-            onPress={() => setRedeemModalVisible(true)}
+            style={[
+              styles.sendToMeterBtn,
+              gasRewardBalance < 0.1 && styles.sendToMeterBtnDisabled,
+            ]}
+            activeOpacity={0.85}
+            disabled={gasRewardBalance < 0.1}
+            onPress={() => setSendToMeterModalVisible(true)}
           >
-            <Ionicons name="cash-outline" size={14} color="#ffffff" style={{ marginRight: 4 }} />
-            <Text style={[styles.heroActionBtnText, { color: '#ffffff' }]}>Redeem to Cash</Text>
+            <Ionicons name="paper-plane" size={14} color="#4f46e5" style={{ marginRight: 6 }} />
+            <Text style={styles.sendToMeterBtnText}>Send to Meter</Text>
           </TouchableOpacity>
         </View>
+
+        {/* Hero Lifetime Footnote */}
+        <View style={styles.heroFootDivider} />
+        <Text style={styles.heroFootText}>
+          Lifetime: {lifetimeGas.toFixed(4)} M³ earned
+        </Text>
       </LinearGradient>
 
-      {/* 3 Tabs Row */}
+      {/* 2. Tabs Row: Overview vs History (Matching Web 1:1) */}
       <View style={styles.tabBar}>
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'overview' && styles.tabBtnActive]}
           onPress={() => setActiveTab('overview')}
+          activeOpacity={0.8}
         >
+          <Ionicons
+            name="gift-outline"
+            size={16}
+            color={activeTab === 'overview' ? '#4f46e5' : '#64748b'}
+            style={{ marginRight: 6 }}
+          />
           <Text style={[styles.tabBtnText, activeTab === 'overview' && styles.tabBtnTextActive]}>
-            Overview & Referral
+            Overview
           </Text>
         </TouchableOpacity>
+
         <TouchableOpacity
           style={[styles.tabBtn, activeTab === 'history' && styles.tabBtnActive]}
           onPress={() => setActiveTab('history')}
+          activeOpacity={0.8}
         >
+          <Ionicons
+            name="time-outline"
+            size={16}
+            color={activeTab === 'history' ? '#4f46e5' : '#64748b'}
+            style={{ marginRight: 6 }}
+          />
           <Text style={[styles.tabBtnText, activeTab === 'history' && styles.tabBtnTextActive]}>
-            Rewards History
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'leaderboard' && styles.tabBtnActive]}
-          onPress={() => setActiveTab('leaderboard')}
-        >
-          <Text style={[styles.tabBtnText, activeTab === 'leaderboard' && styles.tabBtnTextActive]}>
-            Leaderboard
+            History
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* TAB 1: OVERVIEW & REFERRAL */}
+      {/* 3. TAB 1: OVERVIEW */}
       {activeTab === 'overview' && (
-        <View>
-          {/* 12% Gas Feature Highlight Box */}
-          <View style={styles.promoCard}>
-            <View style={styles.promoIconBox}>
-              <Ionicons name="gift" size={24} color="#ffffff" />
+        <View style={styles.tabContentContainer}>
+          {/* Section: How to Earn Gas Rewards */}
+          <View style={styles.sectionCard}>
+            <Text style={styles.sectionTitle}>How to Earn Gas Rewards</Text>
+
+            {/* Card 1: Shop and get free gas (Yellow Theme) */}
+            <View style={[styles.howToEarnCard, { backgroundColor: '#fff7e6', borderColor: '#ffd591' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: '#ffe7ba' }]}>
+                <Ionicons name="cart-outline" size={24} color="#ff7300" />
+              </View>
+              <View style={styles.howToTextBox}>
+                <Text style={styles.howToTitle}>Shop and get free gas</Text>
+                <Text style={styles.howToSub}>Earn gas rewards as you shop with BIG stores</Text>
+              </View>
+              <Ionicons name="flame" size={20} color="#ff7300" />
             </View>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={styles.promoTitle}>12% Gas on Every Grocery Order</Text>
-              <Text style={styles.promoDesc}>
-                Whenever you purchase food and supplies from your linked retailer, 12% of the sales profit is
-                credited to your free cooking gas balance!
-              </Text>
+
+            {/* Card 2: Share your gas rewards with friends (Purple Theme) */}
+            <View style={[styles.howToEarnCard, { backgroundColor: '#f9f0ff', borderColor: '#d3adf7' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: '#efdbff' }]}>
+                <Ionicons name="gift-outline" size={24} color="#722ed1" />
+              </View>
+              <View style={styles.howToTextBox}>
+                <Text style={styles.howToTitle}>Share your gas rewards with your friends</Text>
+                <Text style={styles.howToSub}>
+                  While shopping, enter your friend's Reward Wallet ID to share your purchase rewards with them
+                </Text>
+              </View>
+              <Ionicons name="share-social-outline" size={20} color="#722ed1" />
+            </View>
+
+            {/* Card 3: Share your experience with friends (Blue Theme) */}
+            <View style={[styles.howToEarnCard, { backgroundColor: '#e6f7ff', borderColor: '#91d5ff' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: '#bae7ff' }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={24} color="#1890ff" />
+              </View>
+              <View style={styles.howToTextBox}>
+                <Text style={styles.howToTitle}>Share your experience with friends</Text>
+                <Text style={styles.howToSub}>
+                  Inform friends and family, this information should be known by all
+                </Text>
+              </View>
+              <Ionicons name="people-outline" size={20} color="#1890ff" />
+            </View>
+
+            {/* Card 4: Invite friends (Green Theme) */}
+            <View style={[styles.howToEarnCard, { backgroundColor: '#f6ffed', borderColor: '#b7eb8f' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: '#d9f7be' }]}>
+                <Ionicons name="person-add-outline" size={24} color="#52c41a" />
+              </View>
+              <View style={styles.howToTextBox}>
+                <Text style={styles.howToTitle}>Invite friends</Text>
+                <Text style={styles.howToSub}>Copy the link and share with friends to sign up</Text>
+              </View>
+              <Ionicons name="link-outline" size={20} color="#52c41a" />
             </View>
           </View>
 
-          {/* Referral Card */}
-          <View style={styles.referralCard}>
-            <Text style={styles.referralCardTitle}>Invite Friends & Earn Free Gas</Text>
-            <Text style={styles.referralCardSub}>
-              Share your referral code. When your friend joins and places their first order, both of you earn 3.5 M³
-              bonus cooking gas.
+          {/* Section: Share Big Innovation Group Ltd */}
+          <View style={styles.sectionCard}>
+            <View style={styles.shareHeaderRow}>
+              <Ionicons name="share-social" size={18} color="#4f46e5" style={{ marginRight: 6 }} />
+              <Text style={styles.sectionTitle}>Share Big Innovation Group Ltd</Text>
+            </View>
+            <Text style={styles.sharePromptText}>
+              Copy the link and share with friends and family to sign up!
             </Text>
 
-            <View style={styles.codeShareBox}>
-              <Text style={styles.referralCodeText}>{referralCode}</Text>
-              <TouchableOpacity style={styles.shareBtn} onPress={handleShareReferral}>
-                <Ionicons name="share-social-outline" size={16} color="#ffffff" style={{ marginRight: 4 }} />
-                <Text style={styles.shareBtnText}>Share</Text>
-              </TouchableOpacity>
-            </View>
+            <View style={styles.shareInputContainer}>
+              <View style={styles.shareLinkBox}>
+                <Text style={styles.shareLinkText} numberOfLines={1} ellipsizeMode="middle">
+                  {consumerWebLink}
+                </Text>
+              </View>
 
-            {/* Friend Code Input */}
-            <View style={styles.applyFriendBox}>
-              <Text style={styles.applyFriendTitle}>Have a friend's referral code?</Text>
-              <View style={styles.applyInputRow}>
-                <TextInput
-                  style={styles.friendInput}
-                  placeholder="e.g. REF-JEAN-88"
-                  value={inputFriendCode}
-                  onChangeText={setInputFriendCode}
-                  autoCapitalize="characters"
-                />
+              <View style={styles.shareActionsRow}>
                 <TouchableOpacity
-                  style={[styles.applyBtn, submitting && { opacity: 0.6 }]}
-                  onPress={handleApplyFriendCode}
-                  disabled={submitting}
+                  style={[styles.shareActionBtn, styles.copyBtn]}
+                  onPress={handleCopyLink}
+                  activeOpacity={0.8}
                 >
-                  <Text style={styles.applyBtnText}>Apply</Text>
+                  <Ionicons
+                    name={copiedLink ? 'checkmark-circle' : 'copy-outline'}
+                    size={15}
+                    color="#475569"
+                    style={{ marginRight: 4 }}
+                  />
+                  <Text style={styles.copyBtnText}>{copiedLink ? 'Copied' : 'Copy'}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.shareActionBtn, styles.nativeShareBtn]}
+                  onPress={handleShareLink}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="share-social-outline" size={15} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Text style={styles.nativeShareBtnText}>Share</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -312,150 +512,297 @@ export const RewardsScreen: React.FC = () => {
         </View>
       )}
 
-      {/* TAB 2: REWARDS HISTORY */}
+      {/* 4. TAB 2: HISTORY */}
       {activeTab === 'history' && (
-        <View style={styles.cardBox}>
-          {loading ? (
-            <ActivityIndicator size="small" color={Colors.primary} style={{ marginVertical: 24 }} />
-          ) : history.length === 0 ? (
-            <Text style={{ padding: 24, textAlign: 'center', color: Colors.textMuted }}>No reward events yet.</Text>
-          ) : (
-            history.map((item, idx) => {
-              const dateStr = item.created_at ? new Date(item.created_at).toLocaleDateString() : item.date || 'Recent';
-              const units = item.units || (item.points ? `+${item.points} M³` : '+2.04 M³');
-              const isEarned = units.startsWith('+');
-
-              return (
-                <View key={item.id || idx} style={styles.historyRow}>
-                  <View style={[styles.histIconBox, isEarned ? styles.histEarnedBg : styles.histSpentBg]}>
-                    <Ionicons
-                      name={isEarned ? 'add' : 'remove'}
-                      size={16}
-                      color={isEarned ? '#059669' : '#ef4444'}
-                    />
-                  </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.histDesc}>{item.description || item.desc || 'Order Gas Reward'}</Text>
-                    <Text style={styles.histDateText}>{dateStr} • {item.amount || '12% Margin'}</Text>
-                  </View>
-                  <Text style={[styles.histUnitsText, isEarned ? styles.histUnitsGreen : styles.histUnitsRed]}>
-                    {units}
-                  </Text>
-                </View>
-              );
-            })
-          )}
-        </View>
-      )}
-
-      {/* TAB 3: LEADERBOARD */}
-      {activeTab === 'leaderboard' && (
-        <View style={styles.cardBox}>
-          <Text style={styles.leaderboardTitle}>Top Gas Savers this Month</Text>
-          {loading ? (
-            <ActivityIndicator size="small" color={Colors.primary} style={{ marginVertical: 24 }} />
-          ) : (
-            (leaderboard.length > 0
-              ? leaderboard
-              : [
-                  { rank: 1, name: 'Jean Paul M.', points: '142.5 M³', crown: '#eab308' },
-                  { rank: 2, name: 'Suleyiman C. (You)', points: `${gasRewardBalance.toFixed(1)} M³`, crown: '#94a3b8' },
-                  { rank: 3, name: 'Alice Mukamana', points: '68.0 M³', crown: '#ca8a04' },
-                  { rank: 4, name: 'Emmanuel N.', points: '54.2 M³' },
-                  { rank: 5, name: 'Claudine U.', points: '49.8 M³' },
-                ]
-            ).map((user, idx) => (
-              <View key={idx} style={styles.leaderboardRow}>
-                <View style={styles.rankBadge}>
-                  {user.crown ? (
-                    <Ionicons name="trophy" size={16} color={user.crown} />
-                  ) : (
-                    <Text style={styles.rankText}>#{user.rank || idx + 1}</Text>
-                  )}
-                </View>
-                <Text style={styles.leadName}>{user.name || user.full_name || 'Consumer'}</Text>
-                <Text style={styles.leadPoints}>{user.points || user.reward_volume || '---'}</Text>
-              </View>
-            ))
-          )}
-        </View>
-      )}
-
-      {/* Send Gas to Meter Modal */}
-      <Modal visible={sendToMeterModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Send Gas to Meter</Text>
-              <TouchableOpacity onPress={() => setSendToMeterModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
-              </TouchableOpacity>
+        <View style={styles.tabContentContainer}>
+          <View style={styles.sectionCard}>
+            <View style={styles.historyHeaderRow}>
+              <Text style={styles.sectionTitle}>Reward Transactions</Text>
+              <Text style={styles.historyCountText}>{history.length} records</Text>
             </View>
 
-            <Text style={styles.inputLabel}>Available Balance: {gasRewardBalance.toFixed(2)} M³</Text>
-            <Text style={styles.inputLabel}>Volume to Send (M³):</Text>
-            <TextInput
-              style={styles.textInput}
-              keyboardType="decimal-pad"
-              value={sendVolume}
-              onChangeText={setSendVolume}
-            />
+            {loading ? (
+              <View style={styles.loadingWrap}>
+                <ActivityIndicator size="small" color="#4f46e5" />
+                <Text style={styles.loadingText}>Loading history...</Text>
+              </View>
+            ) : history.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Ionicons name="time-outline" size={48} color="#cbd5e1" />
+                <Text style={styles.emptyStateTitle}>No history yet</Text>
+                <Text style={styles.emptyStateSub}>
+                  Start earning points by buying gas or referring friends!
+                </Text>
+              </View>
+            ) : (
+              history.map((tx, idx) => {
+                const isEarned = (tx.points || 0) >= 0;
+                const gasAmount = (Math.abs(tx.points || 0) * 0.01).toFixed(4);
 
-            <Text style={styles.inputLabel}>Target Meter Number:</Text>
-            <TextInput
-              style={styles.textInput}
-              keyboardType="number-pad"
-              value={sendMeterNumber}
-              onChangeText={setSendMeterNumber}
-            />
+                return (
+                  <View key={tx.id || idx} style={styles.historyItemCard}>
+                    <View style={styles.historyTopRow}>
+                      <View style={styles.historyDateCol}>
+                        <Text style={styles.historyDate}>{formatDate(tx.created_at)}</Text>
+                        <Text style={styles.historyDesc}>{tx.description}</Text>
+                      </View>
+                      <View style={styles.historyAmountCol}>
+                        <Text
+                          style={[
+                            styles.historyGasAmount,
+                            { color: isEarned ? '#16a34a' : '#dc2626' },
+                          ]}
+                        >
+                          {isEarned ? '+' : '-'} {gasAmount} M³
+                        </Text>
+                      </View>
+                    </View>
 
-            <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
-              onPress={handleSendToMeterSubmit}
-              disabled={submitting}
-            >
-              {submitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitModalBtnText}>Generate Free Token</Text>
-              )}
-            </TouchableOpacity>
+                    <View style={styles.historyDetailsRow}>
+                      <View style={styles.detailBadge}>
+                        <Text style={styles.detailLabel}>Meter: </Text>
+                        <Text style={styles.detailVal}>{tx.meter_id || 'N/A'}</Text>
+                      </View>
+
+                      <View style={styles.detailBadge}>
+                        <Text style={styles.detailLabel}>Order: </Text>
+                        <Text style={styles.detailVal}>
+                          {tx.order_amount ? `${Number(tx.order_amount).toLocaleString()} RWF` : 'N/A'}
+                        </Text>
+                      </View>
+
+                      <View style={styles.detailBadge}>
+                        <Text style={styles.detailLabel}>Ref: </Text>
+                        <Text style={styles.detailVal}>{tx.order_id || 'N/A'}</Text>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })
+            )}
           </View>
         </View>
-      </Modal>
+      )}
 
-      {/* Redeem to Cash Modal */}
-      <Modal visible={redeemModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+      {/* 5. Modal: Send Gas Rewards to Meter */}
+      <Modal visible={sendToMeterModalVisible} transparent animationType="slide">
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Redeem Gas to Wallet Cash</Text>
-              <TouchableOpacity onPress={() => setRedeemModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="paper-plane" size={18} color="#4f46e5" style={{ marginRight: 8 }} />
+                <Text style={styles.modalTitle}>Send Gas Rewards to Meter</Text>
+              </View>
+              <TouchableOpacity onPress={() => setSendToMeterModalVisible(false)}>
+                <Ionicons name="close" size={22} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Points / Volume to Convert (M³):</Text>
-            <TextInput
-              style={styles.textInput}
-              keyboardType="decimal-pad"
-              value={redeemPoints}
-              onChangeText={setRedeemPoints}
-            />
-            <Text style={{ fontSize: 12, color: Colors.textMuted, marginBottom: 14 }}>
-              Cash value: {(Number(redeemPoints) * 1500).toLocaleString()} RWF (1 M³ = 1,500 RWF)
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              automaticallyAdjustKeyboardInsets={true}
+              keyboardShouldPersistTaps="always"
+              style={{ maxHeight: 480 }}
+            >
+              {/* Balance Alert Box */}
+              <View style={styles.balanceAlertBox}>
+                <Ionicons name="information-circle" size={18} color="#1890ff" style={{ marginRight: 8 }} />
+                <Text style={styles.balanceAlertText}>
+                  Available Balance: <Text style={{ fontWeight: '700' }}>{gasRewardBalance.toFixed(4)} M³</Text>
+                </Text>
+              </View>
+
+              {/* Meter Type Selector */}
+              <Text style={styles.fieldLabel}>Meter Type</Text>
+              <View style={styles.meterTypeRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.meterTypeOption,
+                    sendMeterType === 'LORA_NB' && styles.meterTypeOptionActive,
+                  ]}
+                  onPress={() => setSendMeterType('LORA_NB')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="radio-button-on"
+                    size={16}
+                    color={sendMeterType === 'LORA_NB' ? '#4f46e5' : '#94a3b8'}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text
+                    style={[
+                      styles.meterTypeText,
+                      sendMeterType === 'LORA_NB' && styles.meterTypeTextActive,
+                    ]}
+                  >
+                    Zamuka Gas Meter (LORA)
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.meterTypeOption,
+                    sendMeterType === 'GPRS' && styles.meterTypeOptionActive,
+                  ]}
+                  onPress={() => setSendMeterType('GPRS')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="radio-button-on"
+                    size={16}
+                    color={sendMeterType === 'GPRS' ? '#4f46e5' : '#94a3b8'}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text
+                    style={[
+                      styles.meterTypeText,
+                      sendMeterType === 'GPRS' && styles.meterTypeTextActive,
+                    ]}
+                  >
+                    Tekana Gas Meter (GPRS)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Quick Select from Registered Meters (if any) */}
+              {registeredMeters.length > 0 && (
+                <View style={{ marginBottom: 12 }}>
+                  <Text style={styles.quickSelectLabel}>Quick Select Registered Meter:</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.registeredChipsRow}>
+                    {registeredMeters.map((m, idx) => {
+                      const num = m.meterNumber || m.meter_number || '';
+                      const isSelected = sendMeterNumber === num;
+                      return (
+                        <TouchableOpacity
+                          key={m.id || idx}
+                          style={[styles.regMeterChip, isSelected && styles.regMeterChipActive]}
+                          onPress={() => {
+                            setSendMeterNumber(num);
+                            const mType = (m.type || m.meter_type || '').toUpperCase();
+                            if (mType.includes('GPRS')) setSendMeterType('GPRS');
+                            else setSendMeterType('LORA_NB');
+                          }}
+                        >
+                          <Ionicons
+                            name="speedometer-outline"
+                            size={14}
+                            color={isSelected ? '#4f46e5' : '#64748b'}
+                            style={{ marginRight: 4 }}
+                          />
+                          <Text style={[styles.regMeterChipText, isSelected && styles.regMeterChipTextActive]}>
+                            {num}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              )}
+
+              {/* Recipient Meter Number */}
+              <Text style={styles.fieldLabel}>Recipient Meter Number</Text>
+              <View style={styles.textInputWrap}>
+                <Ionicons name="flame-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. 20240001 or MTR-1002"
+                  placeholderTextColor="#94a3b8"
+                  value={sendMeterNumber}
+                  onChangeText={setSendMeterNumber}
+                />
+              </View>
+
+              {/* Amount in M³ */}
+              <Text style={styles.fieldLabel}>Amount (M³)</Text>
+              <View style={styles.textInputWrap}>
+                <Ionicons name="speedometer-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="0.1 (Step: 0.1, Min: 0.1 M³)"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="decimal-pad"
+                  value={sendAmount}
+                  onChangeText={setSendAmount}
+                />
+              </View>
+              <Text style={styles.inputHelperText}>
+                Minimum transfer is 0.1 M³ with 1 decimal precision (e.g. 0.1, 0.4 M³).
+              </Text>
+
+              {/* SMS Phone Number */}
+              <Text style={styles.fieldLabel}>SMS Phone Number</Text>
+              <View style={styles.textInputWrap}>
+                <Ionicons name="call-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="e.g. 0788799997 or +250..."
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="phone-pad"
+                  value={sendPhone}
+                  onChangeText={setSendPhone}
+                />
+              </View>
+
+              {/* Submit Button */}
+              <TouchableOpacity
+                style={[styles.modalSubmitBtn, submitting && { opacity: 0.6 }]}
+                onPress={handleSendToMeterSubmit}
+                disabled={submitting}
+                activeOpacity={0.85}
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalSubmitBtnText}>Send Now</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* 6. Modal: STS Token Dialog */}
+      <Modal visible={tokenModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.tokenCard}>
+            <View style={styles.tokenCheckIconBox}>
+              <Ionicons name="checkmark-circle" size={48} color="#16a34a" />
+            </View>
+            <Text style={styles.tokenTitle}>Reward Sent Successfully!</Text>
+            <Text style={styles.tokenSub}>
+              Successfully sent <Text style={{ fontWeight: '700' }}>{tokenAmountSent}</Text> to Meter{' '}
+              <Text style={{ fontWeight: '700' }}>{tokenTargetMeter}</Text>.
             </Text>
 
+            <View style={styles.stsCodeBox}>
+              <Text style={styles.stsCodeLabel}>STS TOKEN</Text>
+              <Text style={styles.stsCodeValue}>{generatedToken}</Text>
+              <Text style={styles.stsCodeSub}>Enter this code into your gas meter keypad</Text>
+            </View>
+
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
-              onPress={handleRedeemSubmit}
-              disabled={submitting}
+              style={styles.tokenShareBtn}
+              onPress={() => {
+                Share.share({
+                  title: 'BIG Gas STS Token',
+                  message: `Your BIG Gas STS Token for meter ${tokenTargetMeter} is: ${generatedToken}\nEnter this 20-digit code into your gas meter keypad.`,
+                });
+              }}
+              activeOpacity={0.85}
             >
-              {submitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitModalBtnText}>Redeem into Dashboard Wallet</Text>
-              )}
+              <Ionicons name="share-social-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+              <Text style={styles.tokenShareBtnText}>Share Token</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.tokenDoneBtn}
+              onPress={() => setTokenModalVisible(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.tokenDoneBtnText}>Done</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -473,335 +820,612 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
+
+  // 1. Hero Card
   heroCard: {
-    padding: 22,
+    padding: 18,
     borderRadius: 18,
     marginBottom: 16,
-    shadowColor: '#10b981',
+    shadowColor: '#4f46e5',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 6,
   },
-  heroHeaderRow: {
+  heroHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  fireIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroTitleWrap: {
+    marginLeft: 10,
+    flex: 1,
+  },
+  heroTitle: {
+    color: '#ffffff',
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  heroSubtitle: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  balanceShowcaseBox: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  balanceInfoCol: {
+    alignItems: 'center',
+  },
+  balanceLabel: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: 4,
+  },
+  balanceValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  balanceValue: {
+    color: '#ffffff',
+    fontSize: 32,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  balanceUnitBadge: {
+    color: '#fef08a',
+    fontSize: 18,
+    fontWeight: '800',
+    marginLeft: 6,
+  },
+  balanceSub: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  heroActionRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  heroSub: {
-    color: 'rgba(255,255,255,0.85)',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  verifiedIdChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.2)',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-  },
-  verifiedIdText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  heroPointsValue: {
-    color: '#ffffff',
-    fontSize: 36,
-    fontWeight: '900',
-    marginVertical: 10,
-  },
-  heroFoot: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 12,
-    marginBottom: 18,
-  },
-  heroActionsRow: {
-    flexDirection: 'row',
     gap: 10,
   },
-  heroActionBtn: {
+  rewardIdPill: {
     flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.15)',
+  },
+  rewardIdLabel: {
+    color: 'rgba(255,255,255,0.75)',
+    fontSize: 10,
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  rewardIdValue: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  sendToMeterBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: '#ffffff',
-    paddingVertical: 10,
-    borderRadius: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  heroActionBtnText: {
-    color: '#059669',
+  sendToMeterBtnDisabled: {
+    opacity: 0.5,
+  },
+  sendToMeterBtnText: {
+    color: '#4f46e5',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  heroFootDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  heroFootText: {
+    color: 'rgba(255,255,255,0.85)',
     fontSize: 12,
-    fontWeight: '800',
+    textAlign: 'center',
+    fontWeight: '500',
   },
+
+  // 2. Tabs Row
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: '#e2e8f0',
-    borderRadius: 10,
-    padding: 3,
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 4,
     marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   tabBtn: {
     flex: 1,
-    paddingVertical: 10,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 10,
     borderRadius: 8,
   },
   tabBtnActive: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#eef2ff',
   },
   tabBtnText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
-    color: Colors.textMuted,
+    color: '#64748b',
   },
   tabBtnTextActive: {
-    color: Colors.textPrimary,
-    fontWeight: '800',
+    color: '#4f46e5',
   },
-  promoCard: {
-    flexDirection: 'row',
-    backgroundColor: '#ecfdf5',
-    borderWidth: 1,
-    borderColor: '#a7f3d0',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 16,
+
+  // 3. Tab Content
+  tabContentContainer: {
+    gap: 16,
   },
-  promoIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#059669',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promoTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#065f46',
-  },
-  promoDesc: {
-    fontSize: 12,
-    color: '#047857',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  referralCard: {
+  sectionCard: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
     padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  referralCardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  referralCardSub: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: 4,
-    marginBottom: 14,
-    lineHeight: 18,
-  },
-  codeShareBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    padding: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
     marginBottom: 16,
   },
-  referralCodeText: {
-    flex: 1,
+  sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 1,
-    marginLeft: 8,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 12,
   },
-  shareBtn: {
+
+  // How to Earn Cards
+  howToEarnCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  howToIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  howToTextBox: {
+    flex: 1,
+    marginHorizontal: 12,
+  },
+  howToTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 2,
+  },
+  howToSub: {
+    fontSize: 11,
+    color: '#64748b',
+    lineHeight: 15,
+  },
+
+  // Share Big Innovation Group Ltd
+  shareHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  sharePromptText: {
+    fontSize: 12,
+    color: '#64748b',
+    marginBottom: 12,
+  },
+  shareInputContainer: {
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 8,
+  },
+  shareLinkBox: {
+    backgroundColor: '#ffffff',
     borderRadius: 6,
-  },
-  shareBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  applyFriendBox: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
-    paddingTop: 14,
-  },
-  applyFriendTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.textPrimary,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
     marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
   },
-  applyInputRow: {
+  shareLinkText: {
+    fontFamily: 'monospace',
+    fontSize: 12,
+    color: '#334155',
+  },
+  shareActionsRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  friendInput: {
+  shareActionBtn: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
-    backgroundColor: '#f8fafc',
-  },
-  applyBtn: {
-    backgroundColor: Colors.textPrimary,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    justifyContent: 'center',
-  },
-  applyBtnText: {
-    color: '#ffffff',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  cardBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  historyRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  histIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
     justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
   },
-  histEarnedBg: {
-    backgroundColor: '#ecfdf5',
+  copyBtn: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
   },
-  histSpentBg: {
-    backgroundColor: '#fef2f2',
-  },
-  histDesc: {
+  copyBtnText: {
     fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
+    fontWeight: '600',
+    color: '#334155',
   },
-  histDateText: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 2,
+  nativeShareBtn: {
+    backgroundColor: '#4f46e5',
   },
-  histUnitsText: {
+  nativeShareBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
+    color: '#ffffff',
   },
-  histUnitsGreen: {
-    color: '#059669',
-  },
-  histUnitsRed: {
-    color: '#ef4444',
-  },
-  leaderboardTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.textPrimary,
+
+  // History Tab
+  historyHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 12,
   },
-  leaderboardRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
+  historyCountText: {
+    fontSize: 12,
+    color: '#64748b',
   },
-  rankBadge: {
-    width: 28,
+  loadingWrap: {
+    paddingVertical: 24,
     alignItems: 'center',
   },
-  rankText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.textMuted,
+  loadingText: {
+    marginTop: 8,
+    fontSize: 12,
+    color: '#64748b',
   },
-  leadName: {
-    flex: 1,
-    fontSize: 13,
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+  },
+  emptyStateTitle: {
+    fontSize: 15,
     fontWeight: '700',
-    color: Colors.textPrimary,
-    marginLeft: 10,
+    color: '#334155',
+    marginTop: 10,
   },
-  leadPoints: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: Colors.primary,
+  emptyStateSub: {
+    fontSize: 12,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: 4,
   },
-  modalBackdrop: {
+  historyItemCard: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  historyTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 8,
+  },
+  historyDateCol: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    paddingRight: 8,
+  },
+  historyDate: {
+    fontSize: 11,
+    color: '#64748b',
+  },
+  historyDesc: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1e293b',
+    marginTop: 2,
+  },
+  historyAmountCol: {
+    alignItems: 'flex-end',
+  },
+  historyGasAmount: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  historyDetailsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#e2e8f0',
+    paddingTop: 8,
+  },
+  detailBadge: {
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  detailLabel: {
+    fontSize: 11,
+    color: '#64748b',
+  },
+  detailVal: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-  },
-  inputLabel: {
-    fontSize: 12,
+    fontSize: 16,
     fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 6,
+    color: '#0f172a',
   },
-  textInput: {
+  balanceAlertBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#e6f7ff',
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#91d5ff',
     borderRadius: 8,
     padding: 10,
-    fontSize: 14,
+    marginBottom: 14,
+  },
+  balanceAlertText: {
+    fontSize: 13,
+    color: '#096dd9',
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1e293b',
+    marginBottom: 6,
+    marginTop: 4,
+  },
+  meterTypeRow: {
+    flexDirection: 'row',
+    gap: 8,
     marginBottom: 12,
-    backgroundColor: '#f8fafc',
   },
-  submitModalBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
-    borderRadius: 8,
+  meterTypeOption: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 6,
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
   },
-  submitModalBtnText: {
+  meterTypeOptionActive: {
+    borderColor: '#4f46e5',
+    backgroundColor: '#eef2ff',
+  },
+  meterTypeText: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  meterTypeTextActive: {
+    color: '#4f46e5',
+    fontWeight: '700',
+  },
+  quickSelectLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    marginBottom: 4,
+    fontWeight: '600',
+  },
+  registeredChipsRow: {
+    flexDirection: 'row',
+  },
+  regMeterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 14,
+    marginRight: 6,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  regMeterChipActive: {
+    backgroundColor: '#eef2ff',
+    borderColor: '#4f46e5',
+  },
+  regMeterChipText: {
+    fontSize: 11,
+    color: '#475569',
+  },
+  regMeterChipTextActive: {
+    color: '#4f46e5',
+    fontWeight: '700',
+  },
+  textInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#ffffff',
+    height: 44,
+    marginBottom: 4,
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0f172a',
+  },
+  inputHelperText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginBottom: 10,
+    marginTop: 2,
+  },
+  modalSubmitBtn: {
+    backgroundColor: '#4f46e5',
+    borderRadius: 8,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  modalSubmitBtnText: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '700',
+  },
+
+  // STS Token Dialog
+  tokenCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 18,
+    padding: 24,
+    alignItems: 'center',
+  },
+  tokenCheckIconBox: {
+    marginBottom: 8,
+  },
+  tokenTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  tokenSub: {
+    fontSize: 13,
+    color: '#475569',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  stsCodeBox: {
+    width: '100%',
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 16,
+  },
+  stsCodeLabel: {
+    fontSize: 11,
+    color: '#64748b',
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  stsCodeValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#1890ff',
+    letterSpacing: 2,
+    marginBottom: 4,
+  },
+  stsCodeSub: {
+    fontSize: 11,
+    color: '#94a3b8',
+  },
+  tokenShareBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#4f46e5',
+    borderRadius: 8,
+    width: '100%',
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  tokenShareBtnText: {
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  tokenDoneBtn: {
+    paddingVertical: 10,
+    width: '100%',
+    alignItems: 'center',
+  },
+  tokenDoneBtnText: {
+    color: '#64748b',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

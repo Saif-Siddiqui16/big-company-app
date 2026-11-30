@@ -11,127 +11,159 @@ import {
   Alert,
   ActivityIndicator,
   RefreshControl,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
-import { profileService, authService, retailerService, walletService } from '../services/apiServices';
+import { profileService, authService } from '../services/apiServices';
+
+interface LinkedRetailerItem {
+  id: string | number;
+  shopName?: string;
+  name?: string;
+  phone?: string;
+  address?: string;
+  location?: string;
+}
+
+interface ActivityItem {
+  action: string;
+  time: string;
+  type: string;
+  created_at?: string;
+}
 
 interface ProfileScreenProps {
   onLogout?: () => void;
   onNavigateToDiscover?: () => void;
+  onNavigateToShop?: (retailerId?: string | number) => void;
+  onNavigateToWallet?: () => void;
 }
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNavigateToDiscover }) => {
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({
+  onLogout,
+  onNavigateToDiscover,
+  onNavigateToShop,
+  onNavigateToWallet,
+}) => {
+  // Mobile-first 3 Tabs: 'account' | 'activity' | 'settings'
+  const [activeTab, setActiveTab] = useState<'account' | 'activity' | 'settings'>('account');
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   // User Profile State
-  const [fullName, setFullName] = useState('');
+  const [fullName, setFullName] = useState('Consumer');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [landmark, setLandmark] = useState('');
+  const [isVerified, setIsVerified] = useState(true);
+  const [membershipType, setMembershipType] = useState('standard');
+  const [linkedRetailers, setLinkedRetailers] = useState<LinkedRetailerItem[]>([]);
 
-  // Linked Retailer
-  const [linkedStoreName, setLinkedStoreName] = useState('No Linked Store');
-  const [linkedStoreAddress, setLinkedStoreAddress] = useState('Find & link a store to begin shopping');
-
-  // Stats
+  // Live Stats State (Matching Web: 696 Orders, 352,942 RWF, 2.9619 M³)
   const [totalOrders, setTotalOrders] = useState<number>(0);
-  const [totalBalance, setTotalBalance] = useState<number>(0);
-  const [freeGasEarned, setFreeGasEarned] = useState<number>(0);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [gasRewards, setGasRewards] = useState<number>(0);
+
+  // Live Recent Activity List
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
+
+  // Preferences Toggles
+  const [pushNotif, setPushNotif] = useState(true);
+  const [emailNotif, setEmailNotif] = useState(true);
+  const [smsNotif, setSmsNotif] = useState(true);
 
   // Modals
   const [editProfileModalVisible, setEditProfileModalVisible] = useState(false);
   const [editAddressModalVisible, setEditAddressModalVisible] = useState(false);
   const [changePinModalVisible, setChangePinModalVisible] = useState(false);
-  const [notifModalVisible, setNotifModalVisible] = useState(false);
 
-  // Notification Toggles
-  const [smsNotif, setSmsNotif] = useState(true);
-  const [orderNotif, setOrderNotif] = useState(true);
-  const [gasRewardNotif, setGasRewardNotif] = useState(true);
-  const [promoNotif, setPromoNotif] = useState(false);
-
-  // PIN Form
-  const [oldPin, setOldPin] = useState('');
-  const [newPin, setNewPin] = useState('');
-
-  // Edit Temp Form States
+  // Form Inputs
   const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [editAddressVal, setEditAddressVal] = useState('');
   const [editLandmarkVal, setEditLandmarkVal] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
 
   const fetchProfileData = useCallback(async () => {
     try {
-      // 1. Profile Me
-      const pRes = await profileService.getProfile();
-      if (pRes.data) {
-        const u = pRes.data.user || pRes.data;
-        if (u.name || u.full_name) setFullName(u.name || u.full_name);
-        if (u.phone) setPhone(u.phone);
-        if (u.email) setEmail(u.email);
-        if (u.address) setAddress(u.address);
-        if (u.landmark) setLandmark(u.landmark);
-
-        setEditName(u.name || u.full_name || fullName);
-        setEditAddressVal(u.address || address);
-        setEditLandmarkVal(u.landmark || landmark);
-      }
-
-      // 2. Profile Stats
+      // 1. Fetch Customer Profile (Personal info & linked retailers)
       try {
-        const sRes = await profileService.getStats();
-        if (sRes.data) {
-          if (sRes.data.total_orders !== undefined) setTotalOrders(Number(sRes.data.total_orders));
-          if (sRes.data.total_balance !== undefined) setTotalBalance(Number(sRes.data.total_balance));
-          if (sRes.data.free_gas_earned !== undefined) setFreeGasEarned(Number(sRes.data.free_gas_earned));
+        const pRes = await profileService.getProfile();
+        if (pRes.data?.success && pRes.data?.data) {
+          const p = pRes.data.data;
+          const name = p.full_name || p.name || 'Consumer';
+          setFullName(name);
+          setPhone(p.phone || '');
+          setEmail(p.email || '');
+          setAddress(p.address || '');
+          setLandmark(p.landmark || '');
+          setIsVerified(Boolean(p.is_verified ?? true));
+          setMembershipType(p.membership_type || 'standard');
+          if (Array.isArray(p.linkedRetailers) && p.linkedRetailers.length > 0) {
+            setLinkedRetailers(p.linkedRetailers);
+          }
+
+          setEditName(name);
+          setEditPhone(p.phone || '');
+          setEditEmail(p.email || '');
+          setEditAddressVal(p.address || '');
+          setEditLandmarkVal(p.landmark || '');
         }
       } catch (e) {
-        try {
-          const wRes = await walletService.getWallets();
-          if (wRes?.data) {
-            const rawWallets = Array.isArray(wRes.data) ? wRes.data : wRes.data.data || [];
-            if (Array.isArray(rawWallets)) {
-              const dashW = rawWallets.find((w: any) => w.type === 'dashboard_wallet');
-              const credW = rawWallets.find((w: any) => w.type === 'credit_wallet');
-              const b = (Number(dashW?.balance) || 0) + (Number(credW?.balance) || 0);
-              if (b > 0) setTotalBalance(b);
-            }
-          }
-        } catch (_) {}
+        console.warn('[ProfileScreen] Profile fetch error:', e);
       }
 
-      // 3. Linked Retailer
-      if (pRes.data?.data?.linkedRetailers && pRes.data.data.linkedRetailers.length > 0) {
-        const linked = pRes.data.data.linkedRetailers[0];
-        setLinkedStoreName(linked.shopName || linked.name || '');
-        setLinkedStoreAddress(linked.address || linked.location || '');
-      } else {
-        const rRes = await retailerService.getAvailableRetailers();
-        if (rRes.data) {
-          const list = Array.isArray(rRes.data) ? rRes.data : rRes.data.retailers || [];
-          const linked = list.find((r: any) => r.is_linked || r.status === 'approved' || r.status === 'linked');
-          if (linked) {
-            setLinkedStoreName(linked.name || linked.store_name || '');
-            setLinkedStoreAddress(linked.address || linked.location || '');
-          }
+      // 2. Fetch Live Stats (Total Orders, Wallet Balance, Gas Rewards)
+      try {
+        const sRes = await profileService.getStats();
+        if (sRes.data?.success && sRes.data?.data) {
+          const s = sRes.data.data;
+          setTotalOrders(Number(s.total_orders ?? 0));
+          setWalletBalance(Number(s.wallet_balance ?? 0));
+          setGasRewards(Number(s.gas_rewards ?? 0));
+        } else if (sRes.data) {
+          const s = sRes.data.data || sRes.data;
+          setTotalOrders(Number(s.total_orders ?? 0));
+          setWalletBalance(Number(s.wallet_balance ?? s.total_balance ?? 0));
+          setGasRewards(Number(s.gas_rewards ?? s.free_gas_earned ?? 0));
         }
+      } catch (e) {
+        console.warn('[ProfileScreen] Stats fetch error:', e);
       }
 
-      // 4. Preferences
+      // 3. Fetch Live Recent Activity List
+      try {
+        const actRes = await profileService.getActivity();
+        if (actRes.data?.success && Array.isArray(actRes.data?.data)) {
+          setActivities(actRes.data.data);
+        } else if (Array.isArray(actRes.data)) {
+          setActivities(actRes.data);
+        }
+      } catch (e) {
+        console.warn('[ProfileScreen] Activity fetch error:', e);
+      }
+
+      // 4. Fetch Notification Preferences
       try {
         const prefRes = await profileService.getPreferences();
-        if (prefRes.data) {
-          if (prefRes.data.sms_notif !== undefined) setSmsNotif(Boolean(prefRes.data.sms_notif));
-          if (prefRes.data.order_notif !== undefined) setOrderNotif(Boolean(prefRes.data.order_notif));
-          if (prefRes.data.gas_reward_notif !== undefined) setGasRewardNotif(Boolean(prefRes.data.gas_reward_notif));
-          if (prefRes.data.promo_notif !== undefined) setPromoNotif(Boolean(prefRes.data.promo_notif));
+        if (prefRes.data?.success && prefRes.data?.data) {
+          const pref = prefRes.data.data;
+          setPushNotif(Boolean(pref.push_notifications ?? true));
+          setEmailNotif(Boolean(pref.email_notifications ?? true));
+          setSmsNotif(Boolean(pref.sms_notifications ?? true));
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[ProfileScreen] Preferences fetch error:', e);
+      }
     } catch (err: any) {
-      console.warn('[ProfileScreen] Failed to fetch profile details:', err?.message || err);
+      console.warn('[ProfileScreen] Overall fetch failed:', err?.message || err);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -157,13 +189,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
       setSubmitting(true);
       await profileService.updateProfile({
         full_name: editName.trim(),
+        address: editAddressVal.trim(),
+        landmark: editLandmarkVal.trim(),
       });
       setFullName(editName.trim());
+      setAddress(editAddressVal.trim());
+      setLandmark(editLandmarkVal.trim());
       setEditProfileModalVisible(false);
-      Alert.alert('Profile Updated', 'Your personal details have been saved.');
+      Alert.alert('Profile Updated', 'Your profile details have been saved.');
       fetchProfileData();
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Failed to update profile.');
+      const msg = err?.response?.data?.error || err?.response?.data?.message || 'Failed to update profile.';
+      Alert.alert('Update Failed', msg);
     } finally {
       setSubmitting(false);
     }
@@ -182,7 +219,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
       Alert.alert('Address Updated', 'Your delivery address and landmark have been updated.');
       fetchProfileData();
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Failed to update address.');
+      const msg = err?.response?.data?.error || err?.response?.data?.message || 'Failed to update address.';
+      Alert.alert('Update Failed', msg);
     } finally {
       setSubmitting(false);
     }
@@ -193,41 +231,46 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
       Alert.alert('Invalid PIN', 'PIN must be exactly 4 digits.');
       return;
     }
+    if (newPin !== confirmPin) {
+      Alert.alert('PIN Mismatch', 'New PIN and Confirm PIN do not match.');
+      return;
+    }
 
     try {
       setSubmitting(true);
-      const res = await authService.updatePin(newPin, oldPin);
+      const res = await authService.updatePin(newPin);
       setChangePinModalVisible(false);
-      setOldPin('');
       setNewPin('');
-      Alert.alert('Security PIN Updated', res.data?.message || 'Your 4-digit security PIN has been updated successfully.');
+      setConfirmPin('');
+      Alert.alert('Security PIN Updated', res.data?.message || 'Your 4-digit security PIN has been updated.');
     } catch (err: any) {
-      Alert.alert('PIN Update Failed', err?.response?.data?.message || err?.message || 'Failed to update security PIN.');
+      const msg = err?.response?.data?.error || err?.response?.data?.message || 'Failed to update security PIN.';
+      Alert.alert('PIN Update Failed', msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleTogglePreference = async (key: string, value: boolean) => {
-    try {
-      if (key === 'sms') setSmsNotif(value);
-      if (key === 'order') setOrderNotif(value);
-      if (key === 'gas') setGasRewardNotif(value);
-      if (key === 'promo') setPromoNotif(value);
+  const handleTogglePreference = async (key: 'push' | 'email' | 'sms', value: boolean) => {
+    const updated = {
+      push_notifications: key === 'push' ? value : pushNotif,
+      email_notifications: key === 'email' ? value : emailNotif,
+      sms_notifications: key === 'sms' ? value : smsNotif,
+    };
 
-      await profileService.updatePreferences({
-        sms_notif: key === 'sms' ? value : smsNotif,
-        order_notif: key === 'order' ? value : orderNotif,
-        gas_reward_notif: key === 'gas' ? value : gasRewardNotif,
-        promo_notif: key === 'promo' ? value : promoNotif,
-      });
+    if (key === 'push') setPushNotif(value);
+    if (key === 'email') setEmailNotif(value);
+    if (key === 'sms') setSmsNotif(value);
+
+    try {
+      await profileService.updatePreferences(updated);
     } catch (e) {
-      console.warn('Failed to save preferences');
+      console.warn('Failed to save preference switch:', e);
     }
   };
 
   const handleLogoutPress = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out of your account?', [
+    Alert.alert('Log Out', 'Are you sure you want to log out of your BIG account?', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log Out',
@@ -237,10 +280,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
             await authService.logout();
           } catch (e) {}
           if (onLogout) onLogout();
-          else Alert.alert('Logged Out', 'You have been signed out.');
         },
       },
     ]);
+  };
+
+  const userInitial = (fullName || 'C').charAt(0).toUpperCase();
+  const primaryRetailer = linkedRetailers[0];
+
+  const getActivityIconAndColor = (type: string, action: string) => {
+    const t = (type || '').toLowerCase();
+    const a = (action || '').toLowerCase();
+
+    if (t.includes('recharge') || a.includes('recharge') || a.includes('gas')) {
+      return { icon: 'flash' as const, color: '#f59e0b', bg: '#fffbeb', badge: 'Recharge' };
+    }
+    if (t.includes('wallet') || a.includes('wallet') || a.includes('pos') || a.includes('nfc')) {
+      return { icon: 'card' as const, color: '#10b981', bg: '#ecfdf5', badge: 'Wallet' };
+    }
+    return { icon: 'bag-handle' as const, color: '#3b82f6', bg: '#eff6ff', badge: 'Order' };
   };
 
   return (
@@ -248,207 +306,532 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[Colors.primary]} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#4f46e5']} />}
     >
-      {/* Top Profile Card */}
-      <View style={styles.profileHeaderCard}>
-        <View style={styles.avatarCircle}>
-          <Text style={styles.avatarText}>
-            {fullName
-              .split(' ')
-              .map((n) => n[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase() || 'SC'}
-          </Text>
-        </View>
+      {/* 1. Header Hero Card (Royal Indigo/Purple Gradient matching Web) */}
+      <LinearGradient colors={['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
+        {/* Top Profile Row: Avatar, Name & Edit Button */}
+        <View style={styles.heroTopRow}>
+          <View style={styles.avatarCircle}>
+            <Text style={styles.avatarInitialText}>{userInitial}</Text>
+          </View>
 
-        <View style={{ flex: 1, marginLeft: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={styles.profileName}>{fullName}</Text>
-            <View style={styles.verifiedTag}>
-              <Ionicons name="checkmark-circle" size={13} color="#166534" />
-              <Text style={styles.verifiedTagText}>Verified</Text>
+          <View style={styles.heroDetailsCol}>
+            <View style={styles.heroNameRow}>
+              <Text style={styles.heroName} numberOfLines={1}>
+                {fullName}
+              </Text>
+              <TouchableOpacity
+                style={styles.heroEditBtn}
+                activeOpacity={0.8}
+                onPress={() => setEditProfileModalVisible(true)}
+              >
+                <Ionicons name="create-outline" size={13} color="#ffffff" style={{ marginRight: 4 }} />
+                <Text style={styles.heroEditBtnText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.heroPhoneRow}>
+              <Ionicons name="call-outline" size={12} color="rgba(255,255,255,0.85)" style={{ marginRight: 4 }} />
+              <Text style={styles.heroPhoneText}>{phone || 'No phone set'}</Text>
             </View>
           </View>
-          <Text style={styles.profilePhone}>{phone}</Text>
-          <Text style={styles.profileEmail}>{email}</Text>
         </View>
-      </View>
 
-      {/* Lifetime Stats Row (3 Columns) */}
+        {/* Badges Row - Clean and Distinct */}
+        <View style={styles.badgeRow}>
+          {isVerified && (
+            <View style={styles.verifiedTag}>
+              <Ionicons name="checkmark-circle" size={11} color="#ffffff" style={{ marginRight: 3 }} />
+              <Text style={styles.verifiedTagText}>Verified Account</Text>
+            </View>
+          )}
+          <View style={styles.membershipTag}>
+            <Text style={styles.membershipTagText}>
+              {membershipType === 'premium' ? 'Premium Member' : 'Standard Member'}
+            </Text>
+          </View>
+        </View>
+      </LinearGradient>
+
+      {/* 2. Live Stats 3-Column Card (Orders, Balance, Gas Rewards) */}
       <View style={styles.statsCard}>
         <View style={styles.statCol}>
-          <Text style={styles.statVal}>{totalOrders}</Text>
+          <Text style={styles.statValue}>{totalOrders}</Text>
           <Text style={styles.statLabel}>Total Orders</Text>
+          <Text style={styles.statSub}>Online + Shop</Text>
         </View>
+
         <View style={styles.statDivider} />
+
         <View style={styles.statCol}>
-          <Text style={[styles.statVal, { color: Colors.primary }]}>{totalBalance.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>Total Balance (RWF)</Text>
+          <Text style={[styles.statValue, { color: '#059669' }]}>
+            {walletBalance.toLocaleString()}
+          </Text>
+          <Text style={styles.statLabel}>Balance (RWF)</Text>
+          <Text style={styles.statSub}>Dashboard + Credit</Text>
         </View>
+
         <View style={styles.statDivider} />
+
         <View style={styles.statCol}>
-          <Text style={[styles.statVal, { color: Colors.accent }]}>{Number(freeGasEarned).toFixed(1)} M³</Text>
-          <Text style={styles.statLabel}>Free Gas Earned</Text>
+          <Text style={[styles.statValue, { color: '#d97706' }]}>
+            {gasRewards.toFixed(4)}
+          </Text>
+          <Text style={styles.statLabel}>Gas Rewards</Text>
+          <Text style={styles.statSub}>Cubic Meters (M³)</Text>
         </View>
       </View>
 
-      {/* Primary Linked Retailer Card */}
-      <View style={styles.linkedStoreCard}>
-        <View style={styles.storeIconBox}>
-          <Ionicons name="storefront" size={20} color="#ffffff" />
-        </View>
-        <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={styles.linkedStoreHeader}>Primary Linked Store</Text>
-          <Text style={styles.linkedStoreName}>{linkedStoreName}</Text>
-          <Text style={styles.linkedStoreAddress}>{linkedStoreAddress}</Text>
-        </View>
-        <TouchableOpacity style={styles.changeStoreBtn} onPress={onNavigateToDiscover}>
-          <Text style={styles.changeStoreBtnText}>Change</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Profile Settings Options */}
-      <View style={styles.settingsMenuCard}>
+      {/* 3. Mobile Tabs: Account vs Recent Activity vs Settings */}
+      <View style={styles.tabBar}>
         <TouchableOpacity
-          style={styles.menuRow}
-          onPress={() => {
-            setEditName(fullName);
-            setEditProfileModalVisible(true);
-          }}
+          style={[styles.tabBtn, activeTab === 'account' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('account')}
+          activeOpacity={0.8}
         >
-          <View style={[styles.menuIconBox, { backgroundColor: '#eff6ff' }]}>
-            <Ionicons name="person-outline" size={18} color="#2563eb" />
-          </View>
-          <Text style={styles.menuText}>Edit Personal Details</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+          <Ionicons
+            name="person-outline"
+            size={16}
+            color={activeTab === 'account' ? '#4f46e5' : '#64748b'}
+            style={{ marginRight: 5 }}
+          />
+          <Text style={[styles.tabBtnText, activeTab === 'account' && styles.tabBtnTextActive]}>
+            Account
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.menuRow}
-          onPress={() => {
-            setEditAddressVal(address);
-            setEditLandmarkVal(landmark);
-            setEditAddressModalVisible(true);
-          }}
+          style={[styles.tabBtn, activeTab === 'activity' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('activity')}
+          activeOpacity={0.8}
         >
-          <View style={[styles.menuIconBox, { backgroundColor: '#f0fdf4' }]}>
-            <Ionicons name="location-outline" size={18} color="#16a34a" />
-          </View>
-          <Text style={styles.menuText}>Delivery Address & Landmark</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+          <Ionicons
+            name="time-outline"
+            size={16}
+            color={activeTab === 'activity' ? '#4f46e5' : '#64748b'}
+            style={{ marginRight: 5 }}
+          />
+          <Text style={[styles.tabBtnText, activeTab === 'activity' && styles.tabBtnTextActive]}>
+            Recent Activity
+          </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.menuRow} onPress={() => setChangePinModalVisible(true)}>
-          <View style={[styles.menuIconBox, { backgroundColor: '#fff7ed' }]}>
-            <Ionicons name="lock-closed-outline" size={18} color="#ea580c" />
-          </View>
-          <Text style={styles.menuText}>Change 4-Digit Security PIN</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.menuRow} onPress={() => setNotifModalVisible(true)}>
-          <View style={[styles.menuIconBox, { backgroundColor: '#faf5ff' }]}>
-            <Ionicons name="notifications-outline" size={18} color="#9333ea" />
-          </View>
-          <Text style={styles.menuText}>Notification Preferences</Text>
-          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+        <TouchableOpacity
+          style={[styles.tabBtn, activeTab === 'settings' && styles.tabBtnActive]}
+          onPress={() => setActiveTab('settings')}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="settings-outline"
+            size={16}
+            color={activeTab === 'settings' ? '#4f46e5' : '#64748b'}
+            style={{ marginRight: 5 }}
+          />
+          <Text style={[styles.tabBtnText, activeTab === 'settings' && styles.tabBtnTextActive]}>
+            Settings
+          </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Sign Out Button */}
-      <TouchableOpacity style={styles.logoutBtn} onPress={handleLogoutPress}>
-        <Ionicons name="log-out-outline" size={18} color="#ef4444" style={{ marginRight: 6 }} />
-        <Text style={styles.logoutBtnText}>Sign Out of Consumer Portal</Text>
-      </TouchableOpacity>
+      {/* 4. TAB 1: ACCOUNT DETAILS */}
+      {activeTab === 'account' && (
+        <View style={styles.tabContent}>
+          {/* Personal Information */}
+          <View style={styles.cardSection}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="person-circle-outline" size={20} color="#4f46e5" style={{ marginRight: 8 }} />
+                <Text style={styles.cardSectionTitle}>Personal Information</Text>
+              </View>
+              <TouchableOpacity onPress={() => setEditProfileModalVisible(true)}>
+                <Text style={styles.actionLinkText}>Edit</Text>
+              </TouchableOpacity>
+            </View>
 
-      {/* Modal: Edit Personal Details */}
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Full Name</Text>
+              <Text style={styles.infoValue}>{fullName}</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Phone Number</Text>
+              <Text style={styles.infoValue}>{phone || 'N/A'}</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Email Address</Text>
+              <Text style={styles.infoValue}>{email || 'N/A'}</Text>
+            </View>
+
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Delivery Address</Text>
+              <Text style={styles.infoValue}>{address || 'No address saved'}</Text>
+            </View>
+
+            {landmark ? (
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Landmark / Gate</Text>
+                <Text style={styles.infoValue}>{landmark}</Text>
+              </View>
+            ) : null}
+
+            <TouchableOpacity
+              style={styles.subActionBtn}
+              onPress={() => setEditAddressModalVisible(true)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="location-outline" size={16} color="#4f46e5" style={{ marginRight: 6 }} />
+              <Text style={styles.subActionBtnText}>Update Delivery Address & Landmark</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Primary Linked Retailer Card */}
+          <View style={styles.cardSection}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="storefront-outline" size={20} color="#059669" style={{ marginRight: 8 }} />
+                <Text style={styles.cardSectionTitle}>My Linked Retailer</Text>
+              </View>
+              {onNavigateToDiscover && (
+                <TouchableOpacity onPress={onNavigateToDiscover}>
+                  <Text style={[styles.actionLinkText, { color: '#059669' }]}>Change</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {primaryRetailer ? (
+              <View style={styles.storeCardInner}>
+                <View style={styles.storeIconWrap}>
+                  <Ionicons name="storefront" size={22} color="#059669" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={styles.storeNameText}>{primaryRetailer.shopName || primaryRetailer.name}</Text>
+                    <View style={styles.primaryTag}>
+                      <Text style={styles.primaryTagText}>Primary</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.storeAddressText}>
+                    {primaryRetailer.address || primaryRetailer.location || 'Linked store'}
+                  </Text>
+                  {primaryRetailer.phone ? (
+                    <Text style={styles.storePhoneText}>
+                      <Ionicons name="call-outline" size={11} color="#64748b" /> {primaryRetailer.phone}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <View style={styles.noStoreBox}>
+                <Ionicons name="storefront-outline" size={36} color="#cbd5e1" />
+                <Text style={styles.noStoreTitle}>No Retailer Linked Yet</Text>
+                <Text style={styles.noStoreSub}>
+                  Link with a local BIG store to start shopping and earning free cooking gas!
+                </Text>
+              </View>
+            )}
+
+            {primaryRetailer && onNavigateToShop && (
+              <TouchableOpacity
+                style={styles.shopNowBtn}
+                onPress={() => onNavigateToShop(primaryRetailer.id)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="cart-outline" size={16} color="#ffffff" style={{ marginRight: 6 }} />
+                <Text style={styles.shopNowBtnText}>Shop at Linked Store</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* 5. TAB 2: RECENT ACTIVITY */}
+      {activeTab === 'activity' && (
+        <View style={styles.tabContent}>
+          <View style={styles.cardSection}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="time" size={20} color="#4f46e5" style={{ marginRight: 8 }} />
+                <Text style={styles.cardSectionTitle}>Recent Account Activity</Text>
+              </View>
+              <Text style={styles.activityCount}>{activities.length} events</Text>
+            </View>
+
+            {loading ? (
+              <View style={styles.loadingWrap}>
+                <ActivityIndicator size="small" color="#4f46e5" />
+                <Text style={styles.loadingText}>Loading activities...</Text>
+              </View>
+            ) : activities.length === 0 ? (
+              <View style={styles.emptyActivityBox}>
+                <Ionicons name="time-outline" size={44} color="#cbd5e1" />
+                <Text style={styles.emptyActivityTitle}>No Recent Activity</Text>
+                <Text style={styles.emptyActivitySub}>
+                  Your gas meter recharges, NFC wallet purchases, and grocery orders will appear here.
+                </Text>
+              </View>
+            ) : (
+              activities.map((item, idx) => {
+                const conf = getActivityIconAndColor(item.type, item.action);
+
+                return (
+                  <View key={idx} style={styles.activityItem}>
+                    <View style={[styles.activityIconBox, { backgroundColor: conf.bg }]}>
+                      <Ionicons name={conf.icon} size={20} color={conf.color} />
+                    </View>
+
+                    <View style={styles.activityTextBox}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <Text style={styles.activityActionText} numberOfLines={2}>
+                          {item.action}
+                        </Text>
+                        <View style={[styles.activityBadge, { backgroundColor: conf.bg, borderColor: conf.color }]}>
+                          <Text style={[styles.activityBadgeText, { color: conf.color }]}>{conf.badge}</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.activityTimeText}>{item.time || 'Recent'}</Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* 6. TAB 3: SETTINGS & SECURITY */}
+      {activeTab === 'settings' && (
+        <View style={styles.tabContent}>
+          {/* Notification Preferences */}
+          <View style={styles.cardSection}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="notifications-outline" size={20} color="#9333ea" style={{ marginRight: 8 }} />
+                <Text style={styles.cardSectionTitle}>Notification Preferences</Text>
+              </View>
+            </View>
+
+            <View style={styles.prefRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.prefTitle}>Push Notifications</Text>
+                <Text style={styles.prefDesc}>Receive live order status updates and discounts</Text>
+              </View>
+              <Switch
+                value={pushNotif}
+                onValueChange={(val) => handleTogglePreference('push', val)}
+                trackColor={{ false: '#cbd5e1', true: '#c084fc' }}
+                thumbColor={pushNotif ? '#9333ea' : '#f8fafc'}
+              />
+            </View>
+
+            <View style={styles.prefDivider} />
+
+            <View style={styles.prefRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.prefTitle}>Email Notifications</Text>
+                <Text style={styles.prefDesc}>Receive order invoices and receipts via email</Text>
+              </View>
+              <Switch
+                value={emailNotif}
+                onValueChange={(val) => handleTogglePreference('email', val)}
+                trackColor={{ false: '#cbd5e1', true: '#c084fc' }}
+                thumbColor={emailNotif ? '#9333ea' : '#f8fafc'}
+              />
+            </View>
+
+            <View style={styles.prefDivider} />
+
+            <View style={styles.prefRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.prefTitle}>SMS Notifications</Text>
+                <Text style={styles.prefDesc}>Receive SMS tokens and essential account alerts</Text>
+              </View>
+              <Switch
+                value={smsNotif}
+                onValueChange={(val) => handleTogglePreference('sms', val)}
+                trackColor={{ false: '#cbd5e1', true: '#c084fc' }}
+                thumbColor={smsNotif ? '#9333ea' : '#f8fafc'}
+              />
+            </View>
+          </View>
+
+          {/* Security & Access */}
+          <View style={styles.cardSection}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="lock-closed-outline" size={20} color="#ea580c" style={{ marginRight: 8 }} />
+                <Text style={styles.cardSectionTitle}>Security & Access</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              style={styles.securityItemBtn}
+              onPress={() => setChangePinModalVisible(true)}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.secIconBox, { backgroundColor: '#fff7ed' }]}>
+                <Ionicons name="key-outline" size={18} color="#ea580c" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={styles.secItemTitle}>Change 4-Digit Security PIN</Text>
+                <Text style={styles.secItemSub}>Used for POS orders and wallet payment verification</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+
+            {onNavigateToWallet && (
+              <TouchableOpacity
+                style={styles.securityItemBtn}
+                onPress={onNavigateToWallet}
+                activeOpacity={0.8}
+              >
+                <View style={[styles.secIconBox, { backgroundColor: '#ecfdf5' }]}>
+                  <Ionicons name="card-outline" size={18} color="#059669" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.secItemTitle}>Manage Payment Methods</Text>
+                  <Text style={styles.secItemSub}>Manage linked NFC Cards and payment wallets</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            )}
+
+            <TouchableOpacity
+              style={styles.logoutFullBtn}
+              onPress={handleLogoutPress}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="log-out-outline" size={18} color="#dc2626" style={{ marginRight: 8 }} />
+              <Text style={styles.logoutFullBtnText}>Log Out from All Devices</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
+      {/* Modal: Edit Profile Details */}
       <Modal visible={editProfileModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Edit Personal Details</Text>
               <TouchableOpacity onPress={() => setEditProfileModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Full Name:</Text>
-            <TextInput style={styles.textInput} value={editName} onChangeText={setEditName} />
-
-            <Text style={styles.inputLabel}>Phone (Read-only ID):</Text>
-            <TextInput style={[styles.textInput, { backgroundColor: '#f1f5f9', color: Colors.textMuted }]} value={phone} editable={false} />
-
-            <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
-              onPress={handleSaveProfile}
-              disabled={submitting}
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              automaticallyAdjustKeyboardInsets={true}
+              keyboardShouldPersistTaps="always"
+              style={{ maxHeight: 420 }}
             >
-              {submitting ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.submitModalBtnText}>Save Changes</Text>
-              )}
-            </TouchableOpacity>
+              <Text style={styles.inputLabel}>Full Name</Text>
+              <TextInput style={styles.textInput} value={editName} onChangeText={setEditName} />
+
+              <Text style={styles.inputLabel}>Phone Number (Read-only)</Text>
+              <TextInput style={[styles.textInput, styles.disabledInput]} value={phone} editable={false} />
+
+              <Text style={styles.inputLabel}>Email Address (Read-only)</Text>
+              <TextInput style={[styles.textInput, styles.disabledInput]} value={email} editable={false} />
+
+              <Text style={styles.inputLabel}>Delivery Address</Text>
+              <TextInput
+                style={styles.textInput}
+                value={editAddressVal}
+                onChangeText={setEditAddressVal}
+                placeholder="Sector, District, City"
+              />
+
+              <Text style={styles.inputLabel}>Landmark / Gate</Text>
+              <TextInput
+                style={styles.textInput}
+                value={editLandmarkVal}
+                onChangeText={setEditLandmarkVal}
+                placeholder="Nearby hospital, school, or gate"
+              />
+
+              <TouchableOpacity
+                style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+                onPress={handleSaveProfile}
+                disabled={submitting}
+                activeOpacity={0.85}
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.submitModalBtnText}>Save Changes</Text>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Modal: Edit Address */}
       <Modal visible={editAddressModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Delivery Address</Text>
               <TouchableOpacity onPress={() => setEditAddressModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Delivery Address (Sector, District, City):</Text>
-            <TextInput style={styles.textInput} value={editAddressVal} onChangeText={setEditAddressVal} />
+            <Text style={styles.inputLabel}>Delivery Address (Sector, District, City)</Text>
+            <TextInput
+              style={styles.textInput}
+              value={editAddressVal}
+              onChangeText={setEditAddressVal}
+              placeholder="e.g. 1516, Gisozi, Gasabo"
+            />
 
-            <Text style={styles.inputLabel}>Prominent Landmark / Gate:</Text>
-            <TextInput style={styles.textInput} value={editLandmarkVal} onChangeText={setEditLandmarkVal} />
+            <Text style={styles.inputLabel}>Prominent Landmark / Gate</Text>
+            <TextInput
+              style={styles.textInput}
+              value={editLandmarkVal}
+              onChangeText={setEditLandmarkVal}
+              placeholder="e.g. Near St. Joseph School"
+            />
 
             <TouchableOpacity
               style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
               onPress={handleSaveAddress}
               disabled={submitting}
+              activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color="#ffffff" />
               ) : (
                 <Text style={styles.submitModalBtnText}>Update Address</Text>
               )}
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Modal: Change Security PIN */}
       <Modal visible={changePinModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Update Security PIN</Text>
+              <Text style={styles.modalTitle}>Change Security PIN</Text>
               <TouchableOpacity onPress={() => setChangePinModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color="#64748b" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Current 4-Digit PIN:</Text>
-            <TextInput
-              style={styles.textInput}
-              keyboardType="numeric"
-              maxLength={4}
-              secureTextEntry
-              value={oldPin}
-              onChangeText={setOldPin}
-            />
-
-            <Text style={styles.inputLabel}>New 4-Digit PIN:</Text>
+            <Text style={styles.inputLabel}>New 4-Digit PIN</Text>
             <TextInput
               style={styles.textInput}
               keyboardType="numeric"
@@ -456,71 +839,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ onLogout, onNaviga
               secureTextEntry
               value={newPin}
               onChangeText={setNewPin}
+              placeholder="••••"
+            />
+
+            <Text style={styles.inputLabel}>Confirm New 4-Digit PIN</Text>
+            <TextInput
+              style={styles.textInput}
+              keyboardType="numeric"
+              maxLength={4}
+              secureTextEntry
+              value={confirmPin}
+              onChangeText={setConfirmPin}
+              placeholder="••••"
             />
 
             <TouchableOpacity
               style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
               onPress={handleChangePin}
               disabled={submitting}
+              activeOpacity={0.85}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color="#ffffff" />
               ) : (
-                <Text style={styles.submitModalBtnText}>Confirm PIN Update</Text>
+                <Text style={styles.submitModalBtnText}>Update Security PIN</Text>
               )}
             </TouchableOpacity>
           </View>
-        </View>
-      </Modal>
-
-      {/* Modal: Notification Preferences */}
-      <Modal visible={notifModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Notifications</Text>
-              <TouchableOpacity onPress={() => setNotifModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.notifToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notifTitle}>SMS Alerts</Text>
-                <Text style={styles.notifSub}>Receipts & STS tokens via SMS</Text>
-              </View>
-              <Switch value={smsNotif} onValueChange={(val) => handleTogglePreference('sms', val)} trackColor={{ true: Colors.primary }} />
-            </View>
-
-            <View style={styles.notifToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notifTitle}>Order Status Updates</Text>
-                <Text style={styles.notifSub}>Dispatched & delivered notifications</Text>
-              </View>
-              <Switch value={orderNotif} onValueChange={(val) => handleTogglePreference('order', val)} trackColor={{ true: Colors.primary }} />
-            </View>
-
-            <View style={styles.notifToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notifTitle}>12% Gas Rewards Notice</Text>
-                <Text style={styles.notifSub}>Alerts when free gas is credited</Text>
-              </View>
-              <Switch value={gasRewardNotif} onValueChange={(val) => handleTogglePreference('gas', val)} trackColor={{ true: Colors.primary }} />
-            </View>
-
-            <View style={styles.notifToggleRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notifTitle}>Promotions & Discounts</Text>
-                <Text style={styles.notifSub}>Weekly deals from linked store</Text>
-              </View>
-              <Switch value={promoNotif} onValueChange={(val) => handleTogglePreference('promo', val)} trackColor={{ true: Colors.primary }} />
-            </View>
-
-            <TouchableOpacity style={styles.submitModalBtn} onPress={() => setNotifModalVisible(false)}>
-              <Text style={styles.submitModalBtnText}>Done</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );
@@ -535,190 +881,482 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
-  profileHeaderCard: {
+
+  // 1. Hero Card
+  heroCard: {
+    padding: 18,
+    borderRadius: 18,
+    marginBottom: 14,
+    shadowColor: '#4f46e5',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 16,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 14,
   },
   avatarCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: Colors.primary,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderWidth: 2.5,
+    borderColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
+  avatarInitialText: {
     color: '#ffffff',
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '800',
   },
-  profileName: {
+  heroDetailsCol: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  heroNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  heroName: {
     fontSize: 18,
     fontWeight: '800',
-    color: Colors.textPrimary,
+    color: '#ffffff',
+    letterSpacing: -0.2,
+    flex: 1,
+    marginRight: 8,
+  },
+  heroEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.25)',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  heroEditBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  heroPhoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 3,
+  },
+  heroPhoneText: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.88)',
+    fontWeight: '500',
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    paddingLeft: 68,
   },
   verifiedTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#dcfce7',
-    paddingVertical: 2,
-    paddingHorizontal: 6,
-    borderRadius: 4,
-    marginLeft: 6,
+    backgroundColor: '#16a34a',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
   verifiedTagText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#166534',
-    marginLeft: 2,
+    color: '#ffffff',
+    fontWeight: '700',
   },
-  profilePhone: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    marginTop: 2,
+  membershipTag: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
   },
-  profileEmail: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: 1,
+  membershipTagText: {
+    fontSize: 10,
+    color: '#ffffff',
+    fontWeight: '600',
   },
+
+  // 2. Stats Card
   statsCard: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderRadius: 14,
     paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    paddingHorizontal: 8,
     marginBottom: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
   },
   statCol: {
     flex: 1,
     alignItems: 'center',
   },
-  statVal: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: Colors.textPrimary,
+  statValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#1e293b',
   },
   statLabel: {
-    fontSize: 10,
-    color: Colors.textMuted,
-    marginTop: 2,
+    fontSize: 11,
     fontWeight: '600',
-    textAlign: 'center',
+    color: '#64748b',
+    marginTop: 2,
+  },
+  statSub: {
+    fontSize: 9,
+    color: '#94a3b8',
+    marginTop: 1,
   },
   statDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: Colors.borderLight,
+    height: 36,
+    backgroundColor: '#f1f5f9',
   },
-  linkedStoreCard: {
+
+  // 3. Mobile Tab Bar
+  tabBar: {
     flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
     alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  tabBtnActive: {
+    backgroundColor: '#eef2ff',
+  },
+  tabBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748b',
+  },
+  tabBtnTextActive: {
+    color: '#4f46e5',
+    fontWeight: '700',
+  },
+
+  // 4. Tab Content Common
+  tabContent: {
+    gap: 14,
+  },
+  cardSection: {
     backgroundColor: '#ffffff',
     borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
     marginBottom: 14,
   },
-  storeIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  cardSectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  actionLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#4f46e5',
+  },
+
+  // Account Tab Items
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+  },
+  infoLabel: {
+    fontSize: 13,
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  infoValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0f172a',
+    maxWidth: '65%',
+    textAlign: 'right',
+  },
+  subActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#eef2ff',
+    borderRadius: 8,
+    paddingVertical: 11,
+    marginTop: 14,
+  },
+  subActionBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#4f46e5',
+  },
+
+  // Linked Store Card
+  storeCardInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  storeIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#ecfdf5',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkedStoreHeader: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textMuted,
-  },
-  linkedStoreName: {
+  storeNameText: {
     fontSize: 14,
-    fontWeight: '800',
-    color: Colors.textPrimary,
-    marginTop: 1,
+    fontWeight: '700',
+    color: '#0f172a',
   },
-  linkedStoreAddress: {
-    fontSize: 11,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
-  changeStoreBtn: {
-    backgroundColor: '#ecfdf5',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+  primaryTag: {
+    backgroundColor: '#dcfce7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: 6,
   },
-  changeStoreBtnText: {
+  primaryTagText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#16a34a',
+  },
+  storeAddressText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: Colors.primary,
+    color: '#64748b',
+    marginTop: 2,
   },
-  settingsMenuCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    marginBottom: 16,
-    overflow: 'hidden',
+  storePhoneText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
   },
-  menuRow: {
-    flexDirection: 'row',
+  noStoreBox: {
     alignItems: 'center',
-    paddingVertical: 14,
+    paddingVertical: 24,
+  },
+  noStoreTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 8,
+  },
+  noStoreSub: {
+    fontSize: 12,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: 4,
     paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
   },
-  menuIconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  menuText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  logoutBtn: {
+  shopNowBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff1f0',
-    borderWidth: 1,
-    borderColor: '#ffa39e',
-    paddingVertical: 12,
-    borderRadius: 10,
+    backgroundColor: '#059669',
+    borderRadius: 8,
+    paddingVertical: 11,
+    marginTop: 12,
   },
-  logoutBtnText: {
-    color: '#ef4444',
+  shopNowBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
+    color: '#ffffff',
   },
+
+  // Activity Tab Items
+  activityCount: {
+    fontSize: 12,
+    color: '#64748b',
+  },
+  loadingWrap: {
+    alignItems: 'center',
+    paddingVertical: 24,
+  },
+  loadingText: {
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 6,
+  },
+  emptyActivityBox: {
+    alignItems: 'center',
+    paddingVertical: 32,
+  },
+  emptyActivityTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#334155',
+    marginTop: 10,
+  },
+  emptyActivitySub: {
+    fontSize: 12,
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: 4,
+    paddingHorizontal: 20,
+  },
+  activityItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  activityIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activityTextBox: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  activityActionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0f172a',
+    flex: 1,
+    paddingRight: 8,
+  },
+  activityBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  activityBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  activityTimeText: {
+    fontSize: 11,
+    color: '#94a3b8',
+    marginTop: 3,
+  },
+
+  // Settings Tab Items
+  prefRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+  },
+  prefTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
+  prefDesc: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  prefDivider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+  },
+  securityItemBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  secIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  secItemSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  logoutFullBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    borderRadius: 10,
+    paddingVertical: 12,
+    marginTop: 6,
+  },
+  logoutFullBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#dc2626',
+  },
+
+  // Modal Styles
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'center',
-    padding: 20,
+    padding: 18,
   },
   modalCard: {
     backgroundColor: '#ffffff',
-    borderRadius: 16,
+    borderRadius: 18,
     padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -727,53 +1365,43 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0f172a',
   },
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.textPrimary,
+    color: '#334155',
     marginBottom: 6,
+    marginTop: 6,
   },
   textInput: {
     borderWidth: 1,
-    borderColor: Colors.border,
+    borderColor: '#cbd5e1',
     borderRadius: 8,
-    padding: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontSize: 14,
-    marginBottom: 12,
-    backgroundColor: '#f8fafc',
+    color: '#0f172a',
+    backgroundColor: '#ffffff',
+    marginBottom: 6,
+  },
+  disabledInput: {
+    backgroundColor: '#f1f5f9',
+    color: '#94a3b8',
   },
   submitModalBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: 12,
+    backgroundColor: '#4f46e5',
     borderRadius: 8,
+    paddingVertical: 12,
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 16,
+    marginBottom: 4,
   },
   submitModalBtnText: {
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '700',
-  },
-  notifToggleRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
-  notifTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  notifSub: {
-    fontSize: 11,
-    color: Colors.textMuted,
-    marginTop: 1,
   },
 });

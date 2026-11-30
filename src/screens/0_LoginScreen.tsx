@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,9 @@ import {
   Image,
   Modal,
   Dimensions,
+  Animated,
+  Easing,
+  Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,6 +25,8 @@ import { authService } from '../services/apiServices';
 import { setAuthToken } from '../services/apiClient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const TAB_CONTAINER_WIDTH = SCREEN_WIDTH - 40 - 32;
+const TAB_WIDTH = Math.round((TAB_CONTAINER_WIDTH - 8) / 2);
 
 interface LoginScreenProps {
   onLoginSuccess: (user: any) => void;
@@ -43,6 +48,191 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   // Modals
   const [registerModalVisible, setRegisterModalVisible] = useState(false);
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
+
+  // ==========================================
+  // MOBILE-FIRST ANIMATIONS & INTERACTIONS
+  // ==========================================
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(35)).current;
+  const logoScaleAnim = useRef(new Animated.Value(0.85)).current;
+  const logoFloatAnim = useRef(new Animated.Value(0)).current;
+  const arrowNudgeAnim = useRef(new Animated.Value(0)).current;
+  const tabSlideAnim = useRef(new Animated.Value(0)).current;
+  const pulseAnim1 = useRef(new Animated.Value(1)).current;
+  const pulseAnim2 = useRef(new Animated.Value(1)).current;
+  const tabFadeAnim = useRef(new Animated.Value(1)).current;
+  const btnScaleAnim = useRef(new Animated.Value(1)).current;
+  const scrollRef = useRef<any>(null);
+
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboardVisible(true)
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardVisible(false)
+    );
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      scrollRef.current?.scrollToEnd({ animated: true });
+    }, 120);
+  };
+
+  useEffect(() => {
+    // 1. Entrance Staggered Animation
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 550,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        easing: Easing.out(Easing.back(1.05)),
+        useNativeDriver: true,
+      }),
+      Animated.spring(logoScaleAnim, {
+        toValue: 1,
+        friction: 6,
+        tension: 40,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    // 2. Continuous Floating / Bobbing Logo Animation
+    const floatLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(logoFloatAnim, {
+          toValue: -5,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(logoFloatAnim, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    // 3. Continuous Beckoning Button Arrow Nudge
+    const arrowLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(arrowNudgeAnim, {
+          toValue: 5,
+          duration: 700,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(arrowNudgeAnim, {
+          toValue: 0,
+          duration: 700,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    // 4. Ambient Floating Background Pulsing
+    const loop1 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim1, {
+          toValue: 1.25,
+          duration: 3400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim1, {
+          toValue: 1,
+          duration: 3400,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    const loop2 = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim2, {
+          toValue: 1.2,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim2, {
+          toValue: 1,
+          duration: 4000,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+
+    floatLoop.start();
+    arrowLoop.start();
+    loop1.start();
+    loop2.start();
+
+    return () => {
+      floatLoop.stop();
+      arrowLoop.stop();
+      loop1.stop();
+      loop2.stop();
+    };
+  }, []);
+
+  const switchAuthMethod = (method: 'phone' | 'email') => {
+    if (method === authMethod) return;
+    setAuthMethod(method);
+    tabFadeAnim.setValue(0.3);
+
+    const targetX = method === 'phone' ? 0 : TAB_WIDTH;
+
+    Animated.parallel([
+      Animated.spring(tabSlideAnim, {
+        toValue: targetX,
+        friction: 8,
+        tension: 55,
+        useNativeDriver: true,
+      }),
+      Animated.timing(tabFadeAnim, {
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleBtnPressIn = () => {
+    Animated.spring(btnScaleAnim, {
+      toValue: 0.97,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleBtnPressOut = () => {
+    Animated.spring(btnScaleAnim, {
+      toValue: 1,
+      friction: 4,
+      tension: 40,
+      useNativeDriver: true,
+    }).start();
+  };
 
   // ==========================================
   // REGISTRATION FORM (Matches Web Fields Exactly)
@@ -294,30 +484,82 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
+            ref={scrollRef}
+            contentContainerStyle={[
+              styles.scrollContent,
+              keyboardVisible && { paddingBottom: 220, paddingTop: 10 },
+            ]}
+            automaticallyAdjustKeyboardInsets={true}
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
-            {/* Soft Ambient Background Orbs */}
-            <View style={styles.ambientGlowTop} />
-            <View style={styles.ambientGlowBottom} />
+            {/* Soft Ambient Floating Background Glow Orbs */}
+            <Animated.View
+              style={[
+                styles.ambientGlowTop,
+                {
+                  transform: [
+                    { scale: pulseAnim1 },
+                    { translateY: logoFloatAnim },
+                  ],
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.ambientGlowBottom,
+                {
+                  transform: [{ scale: pulseAnim2 }],
+                },
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.ambientGlowCenter,
+                {
+                  transform: [{ scale: pulseAnim1 }],
+                },
+              ]}
+            />
 
-            {/* Mobile-First Elevated Card */}
-            <View style={styles.cardContainer}>
-              {/* Brand Header */}
-              <View style={styles.brandSection}>
-                <Image
-                  source={require('../../assets/logo-big.png')}
-                  style={styles.logoImage}
-                  resizeMode="contain"
-                />
+            {/* Mobile-First Elevated Card with Entrance Animation */}
+            <Animated.View
+              style={[
+                styles.cardContainer,
+                {
+                  opacity: fadeAnim,
+                  transform: [{ translateY: slideAnim }],
+                },
+              ]}
+            >
+              {/* Brand Header with Floating Brand Logo */}
+              <Animated.View
+                style={[
+                  styles.brandSection,
+                  {
+                    transform: [
+                      { scale: logoScaleAnim },
+                      { translateY: logoFloatAnim },
+                    ],
+                  },
+                ]}
+              >
+                <View style={styles.logoFrame}>
+                  <Image
+                    source={require('../../assets/logo-big.png')}
+                    style={styles.logoImage}
+                    resizeMode="contain"
+                  />
+                </View>
                 <Text style={styles.brandTitle}>BIG INNOVATION GROUP LTD</Text>
-              </View>
+                
+              </Animated.View>
 
               {/* Consumer Banner Pill */}
               <View style={styles.consumerHero}>
                 <View style={styles.heroBadge}>
-                  <Ionicons name="cart" size={13} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Ionicons name="cart" size={13} color="#ffffff" style={{ marginRight: 5 }} />
                   <Text style={styles.heroBadgeText}>Consumer Store</Text>
                 </View>
                 <Text style={styles.heroSubText}>
@@ -325,18 +567,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </Text>
               </View>
 
-              {/* Segmented Auth Selector Pill */}
+              {/* Segmented Auth Selector Pill with Smooth Sliding Indicator */}
               <View style={styles.segmentedControl}>
+                {/* Active Sliding Pill */}
+                <Animated.View
+                  style={[
+                    styles.slidingPill,
+                    {
+                      width: TAB_WIDTH,
+                      transform: [{ translateX: tabSlideAnim }],
+                    },
+                  ]}
+                />
+
                 <TouchableOpacity
-                  style={[styles.segmentTab, authMethod === 'phone' && styles.segmentTabActive]}
-                  onPress={() => setAuthMethod('phone')}
+                  style={styles.segmentTab}
+                  onPress={() => switchAuthMethod('phone')}
                   activeOpacity={0.8}
                 >
                   <Ionicons
                     name="phone-portrait-outline"
-                    size={14}
+                    size={15}
                     color={authMethod === 'phone' ? '#059669' : '#64748b'}
-                    style={{ marginRight: 4 }}
+                    style={{ marginRight: 5 }}
                   />
                   <Text style={[styles.segmentLabel, authMethod === 'phone' && styles.segmentLabelActive]}>
                     Phone & PIN
@@ -344,15 +597,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.segmentTab, authMethod === 'email' && styles.segmentTabActive]}
-                  onPress={() => setAuthMethod('email')}
+                  style={styles.segmentTab}
+                  onPress={() => switchAuthMethod('email')}
                   activeOpacity={0.8}
                 >
                   <Ionicons
                     name="mail-outline"
-                    size={14}
+                    size={15}
                     color={authMethod === 'email' ? '#059669' : '#64748b'}
-                    style={{ marginRight: 4 }}
+                    style={{ marginRight: 5 }}
                   />
                   <Text style={[styles.segmentLabel, authMethod === 'email' && styles.segmentLabelActive]}>
                     Email & Password
@@ -360,14 +613,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </TouchableOpacity>
               </View>
 
-              {/* Form Fields */}
-              <View style={styles.formSection}>
+              {/* Form Fields with Smooth Cross-Fade Animation */}
+              <Animated.View style={[styles.formSection, { opacity: tabFadeAnim }]}>
                 {authMethod === 'phone' ? (
                   <>
                     {/* Phone Input */}
                     <Text style={styles.inputTitle}>Phone Number</Text>
                     <View style={styles.inputBox}>
-                      <Ionicons name="call-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <Ionicons
+                        name="call-outline"
+                        size={18}
+                        color="#059669"
+                        style={styles.leadingIcon}
+                      />
                       <TextInput
                         style={styles.input}
                         placeholder="250788xxxxxx"
@@ -375,13 +633,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         keyboardType="phone-pad"
                         value={phone}
                         onChangeText={setPhone}
+                        selectionColor="#059669"
                       />
                     </View>
 
                     {/* PIN Code Input */}
                     <Text style={styles.inputTitle}>PIN Code (4-6 Digits)</Text>
                     <View style={styles.inputBox}>
-                      <Ionicons name="lock-closed-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={18}
+                        color="#059669"
+                        style={styles.leadingIcon}
+                      />
                       <TextInput
                         style={styles.input}
                         placeholder="Enter your PIN"
@@ -391,6 +655,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         maxLength={6}
                         value={pin}
                         onChangeText={setPin}
+                        selectionColor="#059669"
+                        onFocus={scrollToBottom}
                       />
                       <TouchableOpacity
                         onPress={() => setShowPassword(!showPassword)}
@@ -409,7 +675,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     {/* Email Input */}
                     <Text style={styles.inputTitle}>Email Address</Text>
                     <View style={styles.inputBox}>
-                      <Ionicons name="mail-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <Ionicons
+                        name="mail-outline"
+                        size={18}
+                        color="#059669"
+                        style={styles.leadingIcon}
+                      />
                       <TextInput
                         style={styles.input}
                         placeholder="yourname@example.com"
@@ -418,13 +689,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         autoCapitalize="none"
                         value={email}
                         onChangeText={setEmail}
+                        selectionColor="#059669"
                       />
                     </View>
 
                     {/* Password Input */}
                     <Text style={styles.inputTitle}>Password</Text>
                     <View style={styles.inputBox}>
-                      <Ionicons name="lock-closed-outline" size={18} color="#94a3b8" style={styles.leadingIcon} />
+                      <Ionicons
+                        name="lock-closed-outline"
+                        size={18}
+                        color="#059669"
+                        style={styles.leadingIcon}
+                      />
                       <TextInput
                         style={styles.input}
                         placeholder="Enter your password"
@@ -432,6 +709,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         secureTextEntry={!showPassword}
                         value={password}
                         onChangeText={setPassword}
+                        selectionColor="#059669"
+                        onFocus={scrollToBottom}
                       />
                       <TouchableOpacity
                         onPress={() => setShowPassword(!showPassword)}
@@ -467,24 +746,30 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   </TouchableOpacity>
                 </View>
 
-                {/* Primary Action Button */}
-                <TouchableOpacity
-                  style={[styles.primaryActionBtn, loading && { opacity: 0.7 }]}
-                  onPress={handleLogin}
-                  disabled={loading}
-                  activeOpacity={0.85}
-                >
-                  {loading ? (
-                    <ActivityIndicator color="#ffffff" size="small" />
-                  ) : (
-                    <>
-                      <Text style={styles.primaryActionText}>
-                        Sign in with {authMethod === 'phone' ? 'Phone' : 'Email'}
-                      </Text>
-                      <Ionicons name="arrow-forward" size={17} color="#ffffff" style={{ marginLeft: 6 }} />
-                    </>
-                  )}
-                </TouchableOpacity>
+                {/* Primary Action Button with Tactile Press Animation and Beckoning Arrow */}
+                <Animated.View style={{ transform: [{ scale: btnScaleAnim }] }}>
+                  <TouchableOpacity
+                    style={[styles.primaryActionBtn, loading && { opacity: 0.7 }]}
+                    onPress={handleLogin}
+                    onPressIn={handleBtnPressIn}
+                    onPressOut={handleBtnPressOut}
+                    disabled={loading}
+                    activeOpacity={0.9}
+                  >
+                    {loading ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <>
+                        <Text style={styles.primaryActionText}>
+                          Sign in with {authMethod === 'phone' ? 'Phone' : 'Email'}
+                        </Text>
+                        <Animated.View style={{ transform: [{ translateX: arrowNudgeAnim }] }}>
+                          <Ionicons name="arrow-forward" size={17} color="#ffffff" style={{ marginLeft: 6 }} />
+                        </Animated.View>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </Animated.View>
 
                 {/* Create Account Link */}
                 <View style={styles.createAccountFooter}>
@@ -497,8 +782,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     <Text style={styles.createAccountAction}>Create Consumer Account →</Text>
                   </TouchableOpacity>
                 </View>
-              </View>
-            </View>
+              </Animated.View>
+            </Animated.View>
 
             {/* Copyright Note */}
             <Text style={styles.bottomCopyright}>
@@ -511,7 +796,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         {/* MODAL 1: CREATE ACCOUNT (Matches Web RegisterPage Fields) */}
         {/* ======================================================== */}
         <Modal visible={registerModalVisible} transparent animationType="slide">
-          <View style={styles.sheetOverlay}>
+          <KeyboardAvoidingView
+            style={styles.sheetOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
             <View style={styles.sheetContainer}>
               <View style={styles.sheetHeader}>
                 <View>
@@ -526,7 +814,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </TouchableOpacity>
               </View>
 
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                automaticallyAdjustKeyboardInsets={true}
+                keyboardShouldPersistTaps="always"
+                contentContainerStyle={{ paddingBottom: 40 }}
+              >
                 {/* Name Row */}
                 <View style={styles.twoColsRow}>
                   <View style={{ flex: 1 }}>
@@ -637,14 +930,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </TouchableOpacity>
               </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* ======================================================== */}
         {/* MODAL 2: FORGOT PASSWORD (Matches Web LoginPage Modal)    */}
         {/* ======================================================== */}
         <Modal visible={forgotModalVisible} transparent animationType="fade">
-          <View style={styles.sheetOverlay}>
+          <KeyboardAvoidingView
+            style={styles.sheetOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
             <View style={[styles.sheetContainer, { maxHeight: '70%' }]}>
               <View style={styles.sheetHeader}>
                 <View>
@@ -715,7 +1011,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
     </LinearGradient>
@@ -737,48 +1033,75 @@ const styles = StyleSheet.create({
   },
   ambientGlowTop: {
     position: 'absolute',
-    top: -40,
-    left: -40,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    top: -50,
+    left: -50,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
   },
   ambientGlowBottom: {
     position: 'absolute',
-    bottom: -40,
-    right: -40,
+    bottom: -60,
+    right: -60,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(52, 211, 153, 0.35)',
+  },
+  ambientGlowCenter: {
+    position: 'absolute',
+    top: '30%',
+    right: -80,
     width: 220,
     height: 220,
     borderRadius: 110,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   cardContainer: {
     backgroundColor: '#ffffff',
-    borderRadius: 24,
+    borderRadius: 28,
     overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.2,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 16 },
+    shadowOpacity: 0.18,
+    shadowRadius: 24,
+    elevation: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.4)',
   },
   brandSection: {
     alignItems: 'center',
     paddingTop: 24,
     paddingBottom: 16,
+    paddingHorizontal: 20,
     backgroundColor: '#ffffff',
   },
+  logoFrame: {
+    width: '100%',
+    height: 86,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   logoImage: {
-    width: 140,
-    height: 50,
+    width: 195,
+    height: 195,
   },
   brandTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '900',
     color: '#065f46',
-    letterSpacing: 1.2,
+    letterSpacing: 1.5,
     marginTop: 6,
+  },
+  brandTagline: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#94a3b8',
+    letterSpacing: 1.2,
+    marginTop: 2,
+    textTransform: 'uppercase',
   },
   consumerHero: {
     backgroundColor: '#f0fdf4',
@@ -793,10 +1116,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#059669',
-    paddingVertical: 3,
-    paddingHorizontal: 12,
-    borderRadius: 16,
+    paddingVertical: 4,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     marginBottom: 4,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
   },
   heroBadgeText: {
     color: '#ffffff',
@@ -810,28 +1138,35 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   segmentedControl: {
+    position: 'relative',
     flexDirection: 'row',
     backgroundColor: '#f1f5f9',
-    marginHorizontal: 18,
+    marginHorizontal: 16,
     marginTop: 18,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 4,
+  },
+  slidingPill: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    bottom: 4,
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 3,
   },
   segmentTab: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 9,
-  },
-  segmentTabActive: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 2,
+    paddingVertical: 11,
+    borderRadius: 10,
+    zIndex: 2,
   },
   segmentLabel: {
     fontSize: 12,
@@ -855,199 +1190,209 @@ const styles = StyleSheet.create({
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderWidth: 1.2,
+    borderColor: '#e2e8f0',
+    borderRadius: 14,
+    paddingHorizontal: 14,
     backgroundColor: '#f8fafc',
     marginBottom: 4,
+  },
+  inputBoxFocused: {
+    borderColor: '#059669',
+    backgroundColor: '#ffffff',
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 5,
+    elevation: 2,
   },
   leadingIcon: {
-    marginRight: 8,
-  },
+  marginRight: 8,
+},
   input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: '#1e293b',
-  },
+  flex: 1,
+  paddingVertical: 13,
+  fontSize: 14,
+  color: '#1e293b',
+},
   optionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    marginBottom: 10,
-  },
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginTop: 14,
+  marginBottom: 10,
+},
   rememberOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+},
   rememberLabel: {
-    fontSize: 12,
-    color: '#64748b',
-    marginLeft: 6,
-    fontWeight: '600',
-  },
+  fontSize: 12,
+  color: '#64748b',
+  marginLeft: 6,
+  fontWeight: '600',
+},
   forgotLabel: {
-    fontSize: 12,
-    color: '#059669',
-    fontWeight: '700',
-  },
+  fontSize: 12,
+  color: '#059669',
+  fontWeight: '700',
+},
   primaryActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#059669',
-    paddingVertical: 14,
-    borderRadius: 12,
-    marginTop: 10,
-    shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#059669',
+  paddingVertical: 15,
+  borderRadius: 14,
+  marginTop: 10,
+  shadowColor: '#059669',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.35,
+  shadowRadius: 10,
+  elevation: 5,
+},
   primaryActionText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '800',
-  },
+  color: '#ffffff',
+  fontSize: 15,
+  fontWeight: '800',
+  letterSpacing: 0.3,
+},
   createAccountFooter: {
-    alignItems: 'center',
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
-  },
+  alignItems: 'center',
+  marginTop: 20,
+  paddingTop: 16,
+  borderTopWidth: 1,
+  borderTopColor: '#f1f5f9',
+},
   footerNote: {
-    fontSize: 12,
-    color: '#64748b',
-    textAlign: 'center',
-  },
+  fontSize: 12,
+  color: '#64748b',
+  textAlign: 'center',
+},
   createAccountAction: {
-    fontSize: 13,
-    color: '#7c3aed',
-    fontWeight: '800',
-  },
+  fontSize: 13,
+  color: '#7c3aed',
+  fontWeight: '800',
+},
   bottomCopyright: {
-    textAlign: 'center',
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.7)',
-    marginTop: 20,
-  },
+  textAlign: 'center',
+  fontSize: 11,
+  color: 'rgba(255,255,255,0.7)',
+  marginTop: 20,
+},
   sheetOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.6)',
+  justifyContent: 'flex-end',
+},
   sheetContainer: {
-    backgroundColor: '#ffffff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 22,
-    maxHeight: '90%',
-  },
+  backgroundColor: '#ffffff',
+  borderTopLeftRadius: 24,
+  borderTopRightRadius: 24,
+  padding: 22,
+  maxHeight: '90%',
+},
   sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-  },
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'flex-start',
+  marginBottom: 14,
+},
   sheetTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#1e293b',
-  },
+  fontSize: 18,
+  fontWeight: '800',
+  color: '#1e293b',
+},
   sheetSub: {
-    fontSize: 12,
-    color: '#64748b',
-    marginTop: 2,
-  },
+  fontSize: 12,
+  color: '#64748b',
+  marginTop: 2,
+},
   sheetCloseBtn: {
-    padding: 4,
-    borderRadius: 12,
-    backgroundColor: '#f1f5f9',
-  },
+  padding: 4,
+  borderRadius: 12,
+  backgroundColor: '#f1f5f9',
+},
   twoColsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+  flexDirection: 'row',
+  gap: 10,
+},
   modalLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 4,
-    marginTop: 8,
-  },
+  fontSize: 12,
+  fontWeight: '700',
+  color: '#334155',
+  marginBottom: 4,
+  marginTop: 8,
+},
   modalInput: {
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    backgroundColor: '#f8fafc',
-  },
+  borderWidth: 1,
+  borderColor: '#cbd5e1',
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  paddingVertical: 10,
+  fontSize: 14,
+  backgroundColor: '#f8fafc',
+},
   modalInputWithEye: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#f8fafc',
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  borderWidth: 1,
+  borderColor: '#cbd5e1',
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  backgroundColor: '#f8fafc',
+},
   modalFlexInput: {
-    flex: 1,
-    paddingVertical: 10,
-    fontSize: 14,
-  },
+  flex: 1,
+  paddingVertical: 10,
+  fontSize: 14,
+},
   modalActionBtn: {
-    backgroundColor: '#059669',
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
-  },
+  backgroundColor: '#059669',
+  paddingVertical: 14,
+  borderRadius: 12,
+  alignItems: 'center',
+  marginTop: 20,
+},
   modalActionBtnText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '800',
-  },
+  color: '#ffffff',
+  fontSize: 14,
+  fontWeight: '800',
+},
   modalDesc: {
-    fontSize: 13,
-    color: '#64748b',
-    marginBottom: 14,
-    lineHeight: 18,
-  },
+  fontSize: 13,
+  color: '#64748b',
+  marginBottom: 14,
+  lineHeight: 18,
+},
   forgotTabsRow: {
-    flexDirection: 'row',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 10,
-    padding: 3,
-    marginBottom: 14,
-  },
+  flexDirection: 'row',
+  backgroundColor: '#f1f5f9',
+  borderRadius: 10,
+  padding: 3,
+  marginBottom: 14,
+},
   forgotTab: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
+  flex: 1,
+  paddingVertical: 8,
+  alignItems: 'center',
+  borderRadius: 8,
+},
   forgotTabActive: {
-    backgroundColor: '#ffffff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 1,
-  },
+  backgroundColor: '#ffffff',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.08,
+  shadowRadius: 2,
+  elevation: 1,
+},
   forgotTabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748b',
-  },
+  fontSize: 12,
+  fontWeight: '600',
+  color: '#64748b',
+},
   forgotTabTextActive: {
-    color: '#059669',
-    fontWeight: '800',
-  },
+  color: '#059669',
+  fontWeight: '800',
+},
 });

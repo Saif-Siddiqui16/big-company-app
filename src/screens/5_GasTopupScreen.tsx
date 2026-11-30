@@ -11,6 +11,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   Share,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -457,7 +459,10 @@ export const GasTopupScreen: React.FC = () => {
           BUY GAS / TOP-UP MODAL
           ======================================================== */}
       <Modal visible={topupModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <View style={{ flex: 1 }}>
@@ -519,7 +524,11 @@ export const GasTopupScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
             ) : (
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                automaticallyAdjustKeyboardInsets={true}
+                keyboardShouldPersistTaps="always"
+              >
                 {/* Predefined Quick Amounts (Dynamic from backend plans) */}
                 <Text style={styles.formLabel}>Select Purchase Amount (RWF):</Text>
                 {predefinedPlans.length > 0 && (
@@ -637,7 +646,7 @@ export const GasTopupScreen: React.FC = () => {
               </ScrollView>
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* ========================================================

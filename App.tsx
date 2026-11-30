@@ -45,8 +45,13 @@ export default function App() {
           try {
             const res = await profileService.getProfile();
             if (res.data) {
-              const u = res.data.user || res.data;
-              if (u.name) setUserName(u.name.split(' ')[0]);
+              const u = res.data.data || res.data.user || res.data;
+              const name =
+                u.full_name ||
+                u.name ||
+                (u.first_name ? `${u.first_name} ${u.last_name || ''}` : '') ||
+                u.email?.split('@')[0];
+              if (name) setUserName(name.trim().split(' ')[0]);
             }
             setIsAuthenticated(true);
           } catch (e: any) {
@@ -73,7 +78,12 @@ export default function App() {
   }, []);
 
   const handleLoginSuccess = (user: any) => {
-    if (user?.name) setUserName(user.name.split(' ')[0]);
+    const name =
+      user?.full_name ||
+      user?.name ||
+      (user?.first_name ? `${user.first_name} ${user.last_name || ''}` : '') ||
+      user?.email?.split('@')[0];
+    if (name) setUserName(name.trim().split(' ')[0]);
     setIsAuthenticated(true);
     setActiveMenu('discover-retailers');
   };
@@ -125,6 +135,8 @@ export default function App() {
         return (
           <ProfileScreen
             onNavigateToDiscover={() => setActiveMenu('discover-retailers')}
+            onNavigateToShop={() => setActiveMenu('shop')}
+            onNavigateToWallet={() => setActiveMenu('wallet')}
             onLogout={handleLogout}
           />
         );
@@ -143,8 +155,9 @@ export default function App() {
           userName={userName}
           userRole="Consumer"
           onOpenDrawer={() => setDrawerVisible(true)}
-          cartCount={2}
+          cartCount={0}
           onOpenCart={() => setActiveMenu('shop')}
+          onOpenProfile={() => setActiveMenu('profile')}
         />
 
         {/* Active Screen View */}
@@ -236,6 +249,7 @@ export default function App() {
           onSelectMenu={(menu) => setActiveMenu(menu)}
           userName={userName}
           userRole="Consumer"
+          onLogout={handleLogout}
         />
       </View>
     </SafeAreaProvider>

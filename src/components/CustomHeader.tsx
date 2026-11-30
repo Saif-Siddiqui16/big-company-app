@@ -11,15 +11,19 @@ interface CustomHeaderProps {
   onOpenCart?: () => void;
   userName?: string;
   userRole?: string;
+  onOpenProfile?: () => void;
 }
 
 export const CustomHeader: React.FC<CustomHeaderProps> = ({
   onOpenDrawer,
   cartCount = 0,
   onOpenCart,
-  userName = 'Suleyiman',
+  userName = 'Consumer',
   userRole = 'Consumer',
+  onOpenProfile,
 }) => {
+  const userInitial = (userName || 'C').charAt(0).toUpperCase();
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.container}>
@@ -27,40 +31,48 @@ export const CustomHeader: React.FC<CustomHeaderProps> = ({
         <TouchableOpacity
           style={styles.menuButton}
           onPress={onOpenDrawer}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           activeOpacity={0.7}
         >
-          <Ionicons name="menu-outline" size={26} color={Colors.textPrimary} />
+          <Ionicons name="menu-outline" size={24} color="#1e293b" />
         </TouchableOpacity>
 
-        {/* Center: Brand Logo */}
+        {/* Center: Brand Logo (Prominent & Highlighted) */}
         <View style={styles.centerContainer}>
-          <BrandLogo size="small" showSubtitle={true} />
+          <BrandLogo size="header" showSubtitle={true} />
         </View>
 
-        {/* Right: User Pill / Cart Icon */}
+        {/* Right: Cart & User Avatar Profile Button */}
         <View style={styles.rightContainer}>
-          {cartCount > 0 && onOpenCart && (
-            <TouchableOpacity style={styles.cartIconButton} onPress={onOpenCart} activeOpacity={0.8}>
-              <Ionicons name="cart-outline" size={20} color={Colors.primary} />
-              <View style={styles.cartBadge}>
-                <Text style={styles.cartBadgeText}>{cartCount}</Text>
-              </View>
+          {/* Shopping Cart Button */}
+          {onOpenCart && (
+            <TouchableOpacity
+              style={styles.cartIconButton}
+              onPress={onOpenCart}
+              activeOpacity={0.8}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="cart-outline" size={21} color="#059669" />
+              {cartCount > 0 && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{cartCount}</Text>
+                </View>
+              )}
             </TouchableOpacity>
           )}
 
-          {/* User profile pill matching web top right */}
-          <View style={styles.userPill}>
+          {/* User Profile Avatar Pill / Button */}
+          <TouchableOpacity
+            style={styles.avatarButton}
+            onPress={onOpenProfile}
+            activeOpacity={0.8}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <View style={styles.avatarMini}>
-              <Text style={styles.avatarInitial}>{userName.charAt(0)}</Text>
+              <Text style={styles.avatarInitial}>{userInitial}</Text>
             </View>
-            <View style={styles.userTextCol}>
-              <Text style={styles.userNameMini} numberOfLines={1}>
-                {userName}
-              </Text>
-              <Text style={styles.userRoleMini}>{userRole}</Text>
-            </View>
-          </View>
+            <View style={styles.onlineDot} />
+          </TouchableOpacity>
         </View>
       </View>
     </SafeAreaView>
@@ -71,22 +83,29 @@ const styles = StyleSheet.create({
   safeArea: {
     backgroundColor: '#ffffff',
     borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
+    borderBottomColor: '#f1f5f9',
     paddingTop: Platform.OS === 'android' ? 24 : 0,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
   },
   container: {
-    height: 58,
+    height: 68,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     backgroundColor: '#ffffff',
   },
   menuButton: {
     width: 38,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -94,29 +113,33 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 8,
   },
   rightContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
   },
   cartIconButton: {
     position: 'relative',
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.primaryLight,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#ecfdf5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#a7f3d0',
   },
   cartBadge: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    backgroundColor: Colors.danger,
+    top: -4,
+    right: -4,
+    backgroundColor: '#ef4444',
     borderRadius: 9,
-    width: 18,
+    minWidth: 18,
     height: 18,
+    paddingHorizontal: 3,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
@@ -127,41 +150,34 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-  userPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: Colors.border,
+  avatarButton: {
+    position: 'relative',
+    padding: 2,
   },
   avatarMini: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: '#059669',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 6,
+    borderWidth: 2,
+    borderColor: '#d1fae5',
   },
   avatarInitial: {
     color: '#ffffff',
-    fontSize: 12,
+    fontSize: 15,
     fontWeight: '800',
   },
-  userTextCol: {
-    justifyContent: 'center',
-  },
-  userNameMini: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-  },
-  userRoleMini: {
-    fontSize: 9,
-    fontWeight: '500',
-    color: Colors.textMuted,
+  onlineDot: {
+    position: 'absolute',
+    bottom: 2,
+    right: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#22c55e',
+    borderWidth: 2,
+    borderColor: '#ffffff',
   },
 });

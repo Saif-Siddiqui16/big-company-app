@@ -11,6 +11,8 @@ import {
   Dimensions,
   Alert,
   ActivityIndicator,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -424,7 +426,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
 
       {/* Location Modal */}
       <Modal visible={locationModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.locationModalCard}>
             <View style={styles.selectStoreHeader}>
               <Text style={styles.selectStoreTitle}>Delivery Location</Text>
@@ -448,12 +453,15 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
               <Text style={styles.confirmCheckoutText}>Save Location</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Cart & Checkout Drawer Modal */}
       <Modal visible={cartModalVisible} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.cartDrawerContainer}>
             <View style={styles.cartHeader}>
               <Text style={styles.cartTitle}>Your Shopping Cart</Text>
@@ -462,7 +470,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 260 }}>
+            <ScrollView
+              style={{ maxHeight: 260 }}
+              automaticallyAdjustKeyboardInsets={true}
+              keyboardShouldPersistTaps="always"
+            >
               {Object.entries(cart).length === 0 ? (
                 <Text style={{ textAlign: 'center', padding: 20, color: Colors.textMuted }}>Your cart is empty</Text>
               ) : (
@@ -562,7 +574,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

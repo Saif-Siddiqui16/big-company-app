@@ -341,6 +341,8 @@ export const GasMeterRechargeScreen: React.FC = () => {
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
+      automaticallyAdjustKeyboardInsets={true}
+      keyboardShouldPersistTaps="always"
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#ea580c']} />}
     >
       {/* ── HERO BANNER (MATCHING WEB DARK/NAVY GRADIENT) ── */}

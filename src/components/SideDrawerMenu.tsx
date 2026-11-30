@@ -9,6 +9,7 @@ import {
   ScrollView,
   Dimensions,
   Platform,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,7 +39,7 @@ export interface MenuItem {
 export const MENU_ITEMS: MenuItem[] = [
   { key: 'discover-retailers', label: 'Find & Link Retailer', iconName: 'storefront-outline' },
   { key: 'shop', label: 'Shop', iconName: 'cart-outline' },
-  { key: 'orders', label: 'My Orders', iconName: 'bag-handle-outline', badge: '250' },
+  { key: 'orders', label: 'My Orders', iconName: 'bag-handle-outline' },
   { key: 'wallet', label: 'Wallet & Cards', iconName: 'card-outline' },
   { key: 'gas', label: 'Gas Top-up', iconName: 'water-outline' },
   { key: 'gas-meter-recharge', label: 'Gas Meter Recharge', iconName: 'flash-outline' },
@@ -53,6 +54,7 @@ interface SideDrawerMenuProps {
   onSelectMenu: (menu: MenuKey) => void;
   userName?: string;
   userRole?: string;
+  onLogout?: () => void;
 }
 
 export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
@@ -60,9 +62,30 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
   onClose,
   activeMenu,
   onSelectMenu,
-  userName = 'Suleyiman',
+  userName = 'Consumer',
   userRole = 'Consumer',
+  onLogout,
 }) => {
+  const userInitial = (userName || 'C').charAt(0).toUpperCase();
+
+  const handleLogoutPress = () => {
+    Alert.alert(
+      'Log Out',
+      'Are you sure you want to log out of your BIG account?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Log Out',
+          style: 'destructive',
+          onPress: () => {
+            onClose();
+            if (onLogout) onLogout();
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -73,7 +96,7 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
         <SafeAreaView style={styles.drawerContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <BrandLogo size="medium" />
+            <BrandLogo size="header" />
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Ionicons name="close" size={24} color={Colors.textSecondary} />
             </TouchableOpacity>
@@ -82,7 +105,7 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
           {/* User Card */}
           <View style={styles.userCard}>
             <View style={styles.avatar}>
-              <Ionicons name="person" size={22} color="#ffffff" />
+              <Text style={styles.avatarText}>{userInitial}</Text>
             </View>
             <View style={styles.userInfo}>
               <Text style={styles.userName} numberOfLines={1}>
@@ -129,8 +152,21 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
             })}
           </ScrollView>
 
-          {/* Footer Info */}
+          {/* Footer Info & Logout Button */}
           <View style={styles.footer}>
+            {onLogout && (
+              <TouchableOpacity
+                style={styles.logoutButton}
+                onPress={handleLogoutPress}
+                activeOpacity={0.75}
+              >
+                <View style={styles.logoutIconBox}>
+                  <Ionicons name="log-out-outline" size={18} color="#dc2626" />
+                </View>
+                <Text style={styles.logoutText}>Log Out</Text>
+              </TouchableOpacity>
+            )}
+
             <View style={styles.versionRow}>
               <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
               <Text style={styles.versionText}>BIG Innovation App v1.0.0</Text>
@@ -167,7 +203,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingVertical: 18,
+    paddingVertical: 16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
@@ -190,6 +226,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
+  },
+  avatarText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: '800',
   },
   userInfo: {
     flex: 1,
@@ -263,10 +304,35 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   footer: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingVertical: 16,
     borderTopWidth: 1,
     borderTopColor: Colors.borderLight,
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    marginBottom: 12,
+  },
+  logoutIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#fee2e2',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  logoutText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#dc2626',
   },
   versionRow: {
     flexDirection: 'row',

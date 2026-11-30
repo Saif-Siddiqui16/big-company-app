@@ -9,6 +9,8 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  Platform,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
@@ -97,7 +99,13 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      automaticallyAdjustKeyboardInsets={true}
+      keyboardShouldPersistTaps="always"
+    >
       {/* Title */}
       <View style={styles.titleRow}>
         <Ionicons name="link-outline" size={24} color={Colors.textPrimary} style={{ marginRight: 8 }} />
@@ -290,7 +298,10 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
       {/* Send Link Request Modal */}
       <Modal visible={requestModalVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Link Request</Text>
@@ -326,7 +337,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </ScrollView>
   );
