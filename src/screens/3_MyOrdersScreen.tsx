@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import * as Print from 'expo-print';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { ordersService } from '../services/apiServices';
@@ -106,6 +107,8 @@ export const MyOrdersScreen: React.FC = () => {
   // Modals state
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
   const [detailsModalVisible, setDetailsModalVisible] = useState(false);
+  const [receiptModalVisible, setReceiptModalVisible] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [cancelModalVisible, setCancelModalVisible] = useState(false);
   const [selectedReason, setSelectedReason] = useState<string>(CANCEL_REASONS[0]);
   const [additionalNotes, setAdditionalNotes] = useState<string>('');
@@ -158,6 +161,151 @@ export const MyOrdersScreen: React.FC = () => {
   const handleOpenDetails = (order: any) => {
     setSelectedOrder(order);
     setDetailsModalVisible(true);
+  };
+
+  const handleOpenReceipt = () => {
+    if (!selectedOrder) return;
+    setDetailsModalVisible(false);
+    setReceiptModalVisible(true);
+  };
+
+  const escapeHtml = (val: string) =>
+    String(val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+  const handleDownloadReceipt = async () => {
+    if (!selectedOrder) return;
+    setDownloadingPdf(true);
+    try {
+      const orderNum = selectedOrder.order_number || `ORD-${selectedOrder.id}`;
+      const orderItems = selectedOrder.items || selectedOrder.orderItems || [];
+      const taxAmount = Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18);
+      const logoUri = Image.resolveAssetSource(require('../../assets/logo-big.png'))?.uri || '';
+
+      const itemsRows = orderItems
+        .map((item: any) => {
+          const name = escapeHtml(item.product_name || item.product?.name || 'Product');
+          const unit = Number(item.unit_price || item.price || 0);
+          const total = Number(item.total || unit * item.quantity);
+          return `
+            <tr>
+              <td style="padding:8px 0;">${name}</td>
+              <td style="padding:8px 0;text-align:center;">${item.quantity}</td>
+              <td style="padding:8px 0;text-align:right;">${unit.toLocaleString()}</td>
+              <td style="padding:8px 0;text-align:right;">${total.toLocaleString()}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      const deliveryRow =
+        selectedOrder.delivery_fee && Number(selectedOrder.delivery_fee) > 0
+          ? `<div class="tot-row"><span>Delivery Fee:</span><span>${Number(selectedOrder.delivery_fee).toLocaleString()} RWF</span></div>`
+          : '';
+
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta charset="utf-8" />
+            <style>
+              body { font-family: Helvetica, Arial, sans-serif; padding: 36px 40px; color: #111; font-size: 12px; }
+              .logo { width: 155px; height: auto; margin-bottom: 12px; display: block; }
+              .brand { font-size: 19px; font-weight: 700; color: #1890ff; margin: 0 0 4px 0; }
+              .sub { font-size: 10.5px; color: #666; margin: 0 0 12px 0; }
+              .blue-line { border-top: 1.5px solid #1890ff; margin-bottom: 16px; }
+              .title { font-size: 16px; font-weight: 700; margin: 0 0 12px 0; color: #000; }
+              .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 11.5px; }
+              .meta-table td { padding: 3px 0; vertical-align: top; }
+              .meta-left { width: 62%; }
+              .meta-right { width: 38%; text-align: left; }
+              .store { margin-bottom: 18px; font-size: 11.5px; line-height: 1.55; }
+              table.items { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+              table.items th { text-align: left; padding: 6px 0; border-bottom: 1.2px solid #000; font-weight: 700; }
+              table.items tbody tr:last-child td { padding-bottom: 12px; }
+              .black-line { border-top: 1.2px solid #000; margin-top: 4px; margin-bottom: 12px; }
+              .totals-wrap { display: flex; justify-content: flex-end; }
+              .totals-box { width: 38%; font-size: 11.5px; }
+              .tot-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+              .tot-grand { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-top: 2px; }
+              .footer { margin-top: 32px; text-align: center; font-size: 10.5px; color: #999; line-height: 1.6; }
+            </style>
+          </head>
+          <body>
+            ${logoUri ? `<img src="${escapeHtml(logoUri)}" class="logo" onerror="this.style.display='none'" />` : ''}
+            <div class="brand">Big Innovation Group Ltd</div>
+            <p class="sub">Kigali, Rwanda | +250788541239 | info@big.co.rw</p>
+            <div class="blue-line"></div>
+
+            <div class="title">Official Receipt</div>
+            <table class="meta-table">
+              <tr>
+                <td class="meta-left">Receipt #: ${escapeHtml(orderNum)}</td>
+                <td class="meta-right">Date: ${escapeHtml(formatDate(selectedOrder.created_at))}</td>
+              </tr>
+              <tr>
+                <td class="meta-left">Status: ${escapeHtml(String(selectedOrder.status || '').toUpperCase())}</td>
+                <td class="meta-right">Payment: ${escapeHtml(selectedOrder.payment_method || 'N/A')}</td>
+              </tr>
+            </table>
+
+            <div class="store">
+              <strong>Store Details:</strong><br/>
+              Store Name: ${escapeHtml(selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A')}<br/>
+              Location: ${escapeHtml(selectedOrder.retailer?.location || 'N/A')}
+            </div>
+
+            <table class="items">
+              <thead>
+                <tr>
+                  <th style="width:48%;">Item Description</th>
+                  <th style="width:12%;text-align:center;">Qty</th>
+                  <th style="width:20%;text-align:right;">Price (RWF)</th>
+                  <th style="width:20%;text-align:right;">Total (RWF)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRows}
+              </tbody>
+            </table>
+            <div class="black-line"></div>
+
+            <div class="totals-wrap">
+              <div class="totals-box">
+                <div class="tot-row">
+                  <span>Subtotal:</span>
+                  <span>${Number(selectedOrder.subtotal || selectedOrder.total || 0).toLocaleString()} RWF</span>
+                </div>
+                ${deliveryRow}
+                <div class="tot-row">
+                  <span>Tax (18% VAT included):</span>
+                  <span>${taxAmount.toLocaleString()} RWF</span>
+                </div>
+                <div class="tot-grand">
+                  <span>TOTAL:</span>
+                  <span>${Number(selectedOrder.total || 0).toLocaleString()} RWF</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="footer">
+              <div>Thank you for shopping with Big Innovation Group Ltd!</div>
+              <div>For support: +250788541239 | info@big.co.rw</div>
+            </div>
+          </body>
+        </html>
+      `;
+
+      await Print.printAsync({ html });
+    } catch (err) {
+      console.error('[PDF Receipt Error]', err);
+      Alert.alert('Error', 'Failed to generate PDF download.');
+    } finally {
+      setDownloadingPdf(false);
+    }
   };
 
   const handleOpenCancel = (order: any) => {
@@ -794,6 +942,14 @@ export const MyOrdersScreen: React.FC = () => {
 
             {/* Modal Actions Footer */}
             <View style={styles.modalActionsFooter}>
+              <TouchableOpacity
+                style={styles.receiptModalBtn}
+                onPress={handleOpenReceipt}
+              >
+                <Ionicons name="document-text-outline" size={15} color={Colors.textPrimary} style={{ marginRight: 4 }} />
+                <Text style={styles.receiptModalBtnText}>View Receipt</Text>
+              </TouchableOpacity>
+
               {selectedOrder?.status === 'shipped' ? (
                 <TouchableOpacity
                   style={styles.confirmDeliveryModalBtn}
@@ -819,6 +975,204 @@ export const MyOrdersScreen: React.FC = () => {
               <TouchableOpacity
                 style={styles.closeModalBtn}
                 onPress={() => setDetailsModalVisible(false)}
+              >
+                <Text style={styles.closeModalText}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ORDER RECEIPT MODAL (Matching Web Receipt Modal) */}
+      <Modal
+        visible={receiptModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReceiptModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.detailsModalCard}>
+            {/* Modal Header */}
+            <View style={styles.modalHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons name="document-text-outline" size={19} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+                <Text style={styles.modalOrderNumber}>Order Receipt</Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setReceiptModalVisible(false)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
+              {selectedOrder ? (
+                <View style={styles.receiptPaper}>
+                  {/* Receipt Header */}
+                  <View style={styles.receiptBrandHeader}>
+                    <Image
+                      source={require('../../assets/logo-big.png')}
+                      style={styles.receiptLogo}
+                      resizeMode="contain"
+                    />
+                    <Text style={styles.receiptCompanyTitle}>Big Innovation Group Ltd</Text>
+                    <Text style={styles.receiptCompanyContact}>
+                      Kigali, Rwanda | +250788541239 | info@big.co.rw
+                    </Text>
+                  </View>
+
+                  {/* Receipt Info Table */}
+                  <View style={styles.receiptInfoBox}>
+                    <View style={styles.receiptInfoRow}>
+                      <Text style={styles.receiptInfoLabel}>Receipt #</Text>
+                      <Text style={styles.receiptInfoValueBold}>
+                        {selectedOrder.order_number || `ORD-${selectedOrder.id}`}
+                      </Text>
+                    </View>
+                    <View style={styles.receiptInfoRow}>
+                      <Text style={styles.receiptInfoLabel}>Date</Text>
+                      <Text style={styles.receiptInfoValue}>{formatDate(selectedOrder.created_at)}</Text>
+                    </View>
+                    <View style={styles.receiptInfoRow}>
+                      <Text style={styles.receiptInfoLabel}>Status</Text>
+                      <View
+                        style={[
+                          styles.statusBadgeLarge,
+                          {
+                            backgroundColor: getStatusBadgeStyle(selectedOrder.status).bg,
+                            borderColor: getStatusBadgeStyle(selectedOrder.status).border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.statusBadgeTextLarge,
+                            { color: getStatusBadgeStyle(selectedOrder.status).text },
+                          ]}
+                        >
+                          {statusLabels[String(selectedOrder.status || '').toLowerCase()] ||
+                            String(selectedOrder.status || 'UNKNOWN').toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={[styles.receiptInfoRow, { borderBottomWidth: 0 }]}>
+                      <Text style={styles.receiptInfoLabel}>Payment Method</Text>
+                      <Text style={styles.receiptInfoValue}>
+                        {selectedOrder.payment_method || 'N/A'}
+                        {Boolean(selectedOrder.meter_id && selectedOrder.meter_id !== 'N/A')
+                          ? ` (Meter: ${selectedOrder.meter_id})`
+                          : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Store Info */}
+                  <View style={styles.receiptStoreBox}>
+                    <Text style={styles.receiptStoreLine}>
+                      <Text style={{ fontWeight: '700' }}>Store: </Text>
+                      {selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A'}
+                    </Text>
+                    <Text style={styles.receiptStoreLine}>
+                      <Text style={{ fontWeight: '700' }}>Location: </Text>
+                      {selectedOrder.retailer?.location || 'N/A'}
+                    </Text>
+                  </View>
+
+                  {/* Items Table */}
+                  <View style={styles.receiptTableHeader}>
+                    <Text style={[styles.receiptTh, { flex: 2 }]}>Item</Text>
+                    <Text style={[styles.receiptTh, { width: 34, textAlign: 'center' }]}>Qty</Text>
+                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right' }]}>Price</Text>
+                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right' }]}>Total</Text>
+                  </View>
+
+                  {(selectedOrder.items || selectedOrder.orderItems || []).map((item: any, idx: number) => {
+                    const itemName = item.product_name || item.product?.name || 'Product';
+                    const unitPrice = item.unit_price || item.price || 0;
+                    const itemTotal = item.total || unitPrice * item.quantity;
+                    return (
+                      <View key={item.id || idx} style={styles.receiptTableRow}>
+                        <Text style={[styles.receiptTd, { flex: 2 }]} numberOfLines={2}>
+                          {itemName}
+                        </Text>
+                        <Text style={[styles.receiptTd, { width: 34, textAlign: 'center' }]}>
+                          {item.quantity}
+                        </Text>
+                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right' }]}>
+                          {formatPrice(unitPrice)}
+                        </Text>
+                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right', fontWeight: '600' }]}>
+                          {formatPrice(itemTotal)}
+                        </Text>
+                      </View>
+                    );
+                  })}
+
+                  {/* Totals */}
+                  <View style={styles.receiptTotalsBox}>
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryLabel}>Subtotal:</Text>
+                      <Text style={styles.summaryValue}>
+                        {formatPrice(selectedOrder.subtotal || selectedOrder.total || 0)}
+                      </Text>
+                    </View>
+                    {Boolean(selectedOrder.delivery_fee && Number(selectedOrder.delivery_fee) > 0) ? (
+                      <View style={styles.summaryRow}>
+                        <Text style={styles.summaryLabel}>Delivery Fee:</Text>
+                        <Text style={styles.summaryValue}>{formatPrice(selectedOrder.delivery_fee)}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.summaryRow}>
+                      <Text style={[styles.summaryLabel, { color: Colors.textMuted }]}>
+                        Tax (18% VAT included):
+                      </Text>
+                      <Text style={[styles.summaryValue, { color: Colors.textMuted }]}>
+                        {formatPrice(
+                          Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18)
+                        )}
+                      </Text>
+                    </View>
+                    <View style={styles.receiptGrandTotalRow}>
+                      <Text style={styles.receiptGrandTotalText}>TOTAL:</Text>
+                      <Text style={styles.receiptGrandTotalText}>
+                        {formatPrice(selectedOrder.total || 0)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Footer */}
+                  <View style={styles.receiptFooterNote}>
+                    <Text style={styles.receiptFooterLine}>
+                      Thank you for shopping with Big Innovation Group Ltd!
+                    </Text>
+                    <Text style={styles.receiptFooterLine}>
+                      For support: +250788541239 | info@big.co.rw
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+            </ScrollView>
+
+            {/* Receipt Footer Buttons */}
+            <View style={styles.modalActionsFooter}>
+              <TouchableOpacity
+                style={[styles.downloadReceiptBtn, downloadingPdf && { opacity: 0.7 }]}
+                onPress={handleDownloadReceipt}
+                disabled={downloadingPdf}
+              >
+                {downloadingPdf ? (
+                  <ActivityIndicator size="small" color="#ffffff" />
+                ) : (
+                  <>
+                    <Ionicons name="download-outline" size={15} color="#ffffff" style={{ marginRight: 5 }} />
+                    <Text style={styles.downloadReceiptText}>Download PDF</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.closeModalBtn}
+                onPress={() => setReceiptModalVisible(false)}
               >
                 <Text style={styles.closeModalText}>Close</Text>
               </TouchableOpacity>
@@ -1444,6 +1798,7 @@ const styles = StyleSheet.create({
   },
   modalActionsFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     alignItems: 'center',
     paddingTop: 12,
@@ -1451,6 +1806,150 @@ const styles = StyleSheet.create({
     borderTopColor: '#f1f5f9',
     marginTop: 8,
     gap: 8,
+  },
+  receiptModalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d9d9d9',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+  },
+  receiptModalBtnText: {
+    color: Colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  downloadReceiptBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1677ff',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+  },
+  downloadReceiptText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  receiptPaper: {
+    backgroundColor: '#ffffff',
+    padding: 8,
+  },
+  receiptBrandHeader: {
+    alignItems: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: '#1890ff',
+    paddingBottom: 10,
+    marginBottom: 12,
+  },
+  receiptLogo: {
+    width: 110,
+    height: 46,
+    marginBottom: 6,
+  },
+  receiptCompanyTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#1890ff',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  receiptCompanyContact: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+  },
+  receiptInfoBox: {
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 8,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  receiptInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  receiptInfoLabel: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontWeight: '600',
+  },
+  receiptInfoValue: {
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  receiptInfoValueBold: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  receiptStoreBox: {
+    marginBottom: 12,
+  },
+  receiptStoreLine: {
+    fontSize: 12,
+    color: Colors.textPrimary,
+    marginBottom: 2,
+  },
+  receiptTableHeader: {
+    flexDirection: 'row',
+    borderBottomWidth: 2,
+    borderBottomColor: '#000000',
+    paddingVertical: 6,
+  },
+  receiptTh: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  receiptTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#eeeeee',
+    paddingVertical: 8,
+  },
+  receiptTd: {
+    fontSize: 11,
+    color: Colors.textPrimary,
+  },
+  receiptTotalsBox: {
+    borderTopWidth: 2,
+    borderTopColor: '#000000',
+    paddingTop: 8,
+    marginTop: 6,
+  },
+  receiptGrandTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: '#000000',
+    paddingTop: 8,
+    marginTop: 6,
+  },
+  receiptGrandTotalText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+  },
+  receiptFooterNote: {
+    marginTop: 18,
+    alignItems: 'center',
+  },
+  receiptFooterLine: {
+    fontSize: 11,
+    color: '#999999',
+    textAlign: 'center',
+    marginBottom: 2,
   },
   confirmDeliveryModalBtn: {
     flexDirection: 'row',

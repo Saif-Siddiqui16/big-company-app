@@ -44,7 +44,13 @@ interface RechargeHistoryItem {
   created_at: string;
 }
 
-export const GasMeterRechargeScreen: React.FC = () => {
+interface GasMeterRechargeScreenProps {
+  initialMeterNumber?: string | null;
+}
+
+export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
+  initialMeterNumber,
+}) => {
   const [currentStep, setCurrentStep] = useState<0 | 1>(0);
   const [activeTab, setActiveTab] = useState<'recharge' | 'history'>('recharge');
   const [loading, setLoading] = useState<boolean>(true);
@@ -141,11 +147,14 @@ export const GasMeterRechargeScreen: React.FC = () => {
           }));
           setRegisteredMeters(parsed);
 
-          // Auto-select first meter if empty
-          if (parsed.length > 0 && !meterNumber) {
-            setMeterNumber(parsed[0].meter_number);
-            if (parsed[0].isGprs) {
+          // Only pre-fill if redirected from Buy Gas (initialMeterNumber); otherwise leave blank like web
+          if (initialMeterNumber) {
+            const matched = parsed.find((m) => m.meter_number === initialMeterNumber);
+            setMeterNumber(initialMeterNumber);
+            if (matched?.isGprs || matched?.meter_type === 'PIPING') {
               setMeterType('GPRS');
+            } else {
+              setMeterType('LORA_NB');
             }
           }
         }
@@ -167,8 +176,8 @@ export const GasMeterRechargeScreen: React.FC = () => {
         if (Array.isArray(rawPlans)) {
           const activePlans = rawPlans.filter((p: any) => p.isActive !== false);
           setPredefinedPlans(activePlans);
-          if (activePlans.length > 0 && selectedAmount === null) {
-            setSelectedAmount(activePlans[0].amount);
+          if (activePlans.length > 0) {
+            setSelectedAmount((prev) => (prev === null ? activePlans[0].amount : prev));
           }
         }
       }
@@ -183,7 +192,7 @@ export const GasMeterRechargeScreen: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [meterNumber, selectedAmount]);
+  }, [initialMeterNumber]);
 
   useEffect(() => {
     fetchInitialData();

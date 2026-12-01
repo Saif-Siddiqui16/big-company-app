@@ -34,6 +34,8 @@ export default function App() {
   const [activeMenu, setActiveMenu] = useState<MenuKey>('discover-retailers');
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [userName, setUserName] = useState('Consumer');
+  const [selectedShopRetailerId, setSelectedShopRetailerId] = useState<string | null>(null);
+  const [rechargeMeterNumber, setRechargeMeterNumber] = useState<string | null>(null);
 
   // Check saved authentication on launch
   useEffect(() => {
@@ -114,34 +116,50 @@ export default function App() {
     );
   }
 
+  const handleNavigateToShop = (retailerId?: string) => {
+    setSelectedShopRetailerId(retailerId || null);
+    setActiveMenu('shop');
+  };
+
+  const handleBuyGasForMeter = (meterNumber: string) => {
+    setRechargeMeterNumber(meterNumber);
+    setActiveMenu('gas-meter-recharge');
+  };
+
   // Authenticated -> Render Customer Portal (All 8 Menus)
   const renderScreen = () => {
     switch (activeMenu) {
       case 'discover-retailers':
-        return <DiscoverRetailersScreen onNavigateToShop={() => setActiveMenu('shop')} />;
+        return <DiscoverRetailersScreen onNavigateToShop={handleNavigateToShop} />;
       case 'shop':
-        return <ShopScreen onNavigateToOrders={() => setActiveMenu('orders')} />;
+        return (
+          <ShopScreen
+            initialRetailerId={selectedShopRetailerId}
+            onNavigateToOrders={() => setActiveMenu('orders')}
+            onNavigateToDiscover={() => setActiveMenu('discover-retailers')}
+          />
+        );
       case 'orders':
         return <MyOrdersScreen />;
       case 'wallet':
         return <WalletCardsScreen />;
       case 'gas':
-        return <GasTopupScreen />;
+        return <GasTopupScreen onBuyGas={handleBuyGasForMeter} />;
       case 'gas-meter-recharge':
-        return <GasMeterRechargeScreen />;
+        return <GasMeterRechargeScreen initialMeterNumber={rechargeMeterNumber} />;
       case 'rewards':
         return <RewardsScreen />;
       case 'profile':
         return (
           <ProfileScreen
             onNavigateToDiscover={() => setActiveMenu('discover-retailers')}
-            onNavigateToShop={() => setActiveMenu('shop')}
+            onNavigateToShop={() => handleNavigateToShop()}
             onNavigateToWallet={() => setActiveMenu('wallet')}
             onLogout={handleLogout}
           />
         );
       default:
-        return <DiscoverRetailersScreen onNavigateToShop={() => setActiveMenu('shop')} />;
+        return <DiscoverRetailersScreen onNavigateToShop={handleNavigateToShop} />;
     }
   };
 
@@ -156,7 +174,7 @@ export default function App() {
           userRole="Consumer"
           onOpenDrawer={() => setDrawerVisible(true)}
           cartCount={0}
-          onOpenCart={() => setActiveMenu('shop')}
+          onOpenCart={() => handleNavigateToShop()}
           onOpenProfile={() => setActiveMenu('profile')}
         />
 
@@ -182,7 +200,7 @@ export default function App() {
 
           <TouchableOpacity
             style={styles.navTabItem}
-            onPress={() => setActiveMenu('shop')}
+            onPress={() => handleNavigateToShop()}
             activeOpacity={0.7}
           >
             <Ionicons
@@ -246,7 +264,11 @@ export default function App() {
           visible={drawerVisible}
           onClose={() => setDrawerVisible(false)}
           activeMenu={activeMenu}
-          onSelectMenu={(menu) => setActiveMenu(menu)}
+          onSelectMenu={(menu) => {
+            if (menu === 'shop') setSelectedShopRetailerId(null);
+            if (menu === 'gas-meter-recharge') setRechargeMeterNumber(null);
+            setActiveMenu(menu);
+          }}
           userName={userName}
           userRole="Consumer"
           onLogout={handleLogout}

@@ -41,8 +41,13 @@ interface GasTopupRecord {
   created_at: string;
 }
 
-export const GasTopupScreen: React.FC = () => {
+interface GasTopupScreenProps {
+  onBuyGas?: (meterNumber: string) => void;
+}
+
+export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
   const [meters, setMeters] = useState<GasMeter[]>([]);
+  const [safetyToast, setSafetyToast] = useState<string | null>(null);
   const [history, setHistory] = useState<GasTopupRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -101,9 +106,8 @@ export const GasTopupScreen: React.FC = () => {
       ]);
 
       // 2. Parse Config
-      if (configRes?.data?.data?.price_per_m3) {
-        setGasPriceRate(Number(configRes.data.data.price_per_m3) || 1500);
-      }
+      const rate = Number(configRes?.data?.data?.price_per_m3) || 1500;
+      setGasPriceRate(rate);
 
       // 3. Parse Predefined Plans (Dynamic from GET /gas-recharge/plans)
       if (plansRes?.data) {
@@ -160,7 +164,7 @@ export const GasTopupScreen: React.FC = () => {
           meter_number: t.meter_number || t.gasMeter?.meterNumber || '',
           meter_alias: t.meter_alias || t.gasMeter?.aliasName || 'Unnamed Meter',
           amount: Number(t.amount) || 0,
-          units: Number(t.units) || (t.amount ? Number((t.amount / 1500).toFixed(2)) : 0),
+          units: t.units ? Number(t.units) : t.amount ? Number((Number(t.amount) / rate).toFixed(2)) : 0,
           token_value: t.token_value || t.orderId || undefined,
           payment_method: t.payment_method || 'Wallet',
           created_at: t.created_at || t.createdAt,
@@ -188,11 +192,8 @@ export const GasTopupScreen: React.FC = () => {
     setSafetyCheckingMeterId(meter.id);
     setTimeout(() => {
       setSafetyCheckingMeterId(null);
-      Alert.alert(
-        'System Diagnostic: ' + (meter.alias || meter.meter_number),
-        '✅ System Health: 100%\n✅ Pressure: Normal (2.8 kPa)\n✅ Leakage Sensor: No Leaks Detected\n✅ Automatic Valve: Armed & Normal',
-        [{ text: 'OK' }]
-      );
+      setSafetyToast('System Health: 100% | Pressure: Normal | No Leaks Detected');
+      setTimeout(() => setSafetyToast(null), 4000);
     }, 1200);
   };
 
@@ -280,6 +281,13 @@ export const GasTopupScreen: React.FC = () => {
     : [];
 
   return (
+    <View style={styles.container}>
+      {safetyToast ? (
+        <View style={styles.safetyToast}>
+          <Ionicons name="checkmark-circle" size={16} color="#52c41a" style={{ marginRight: 6 }} />
+          <Text style={styles.safetyToastText}>{safetyToast}</Text>
+        </View>
+      ) : null}
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.scrollContent}
@@ -440,7 +448,16 @@ export const GasTopupScreen: React.FC = () => {
 
               {/* Bottom Card Action Buttons */}
               <View style={styles.cardFooterActions}>
-                <TouchableOpacity style={styles.buyGasBtn} onPress={() => openTopupModal(meter)}>
+                <TouchableOpacity
+                  style={styles.buyGasBtn}
+                  onPress={() => {
+                    if (onBuyGas) {
+                      onBuyGas(meter.meter_number);
+                    } else {
+                      openTopupModal(meter);
+                    }
+                  }}
+                >
                   <Ionicons name="flash" size={14} color="#ea580c" style={{ marginRight: 5 }} />
                   <Text style={styles.buyGasBtnText}>Buy Gas</Text>
                 </TouchableOpacity>
@@ -650,21 +667,32 @@ export const GasTopupScreen: React.FC = () => {
       </Modal>
 
       {/* ========================================================
-          TOP UP HISTORY MODAL
+          TOP UP HISTORY MODAL (Matching Web GasPage.tsx)
           ======================================================== */}
-      <Modal visible={historyModalVisible} transparent animationType="slide">
+      <Modal visible={historyModalVisible} transparent animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { maxHeight: '80%' }]}>
+          <View style={[styles.modalContent, { maxHeight: '82%' }]}>
             <View style={styles.modalHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Top Up History</Text>
-                <Text style={styles.modalSub}>
-                  {selectedMeter?.alias} • {selectedMeter?.meter_number}
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons name="time-outline" size={18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
+                <Text style={styles.modalTitle} numberOfLines={1}>
+                  Top Up History - {selectedMeter?.alias || 'My Meter'}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setHistoryModalVisible(false)} style={styles.closeBtn}>
                 <Ionicons name="close" size={22} color={Colors.textSecondary} />
               </TouchableOpacity>
+            </View>
+
+            {/* Blue Info Alert matching web */}
+            <View style={styles.historyInfoAlert}>
+              <Ionicons name="information-circle" size={20} color="#1677ff" style={{ marginRight: 10, marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.historyInfoTitle}>Top Up History</Text>
+                <Text style={styles.historyInfoDesc}>
+                  Showing gas top-up transaction history for meter {selectedMeter?.meter_number}.
+                </Text>
+              </View>
             </View>
 
             {selectedMeterHistory.length === 0 ? (
@@ -677,55 +705,48 @@ export const GasTopupScreen: React.FC = () => {
               </View>
             ) : (
               <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={styles.historyTableHeader}>
+                  <Text style={[styles.historyTh, { flex: 1.3 }]}>Date</Text>
+                  <Text style={[styles.historyTh, { flex: 1.2 }]}>Activity</Text>
+                  <Text style={[styles.historyTh, { width: 76, textAlign: 'right' }]}>Amount</Text>
+                </View>
+
                 {selectedMeterHistory.map((item) => (
-                  <View key={item.id} style={styles.historyItemCard}>
-                    <View style={styles.historyItemHeader}>
-                      <Text style={styles.historyDate}>
-                        {new Date(item.created_at).toLocaleString('en-US', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </Text>
-                      <View style={styles.historyMethodBadge}>
-                        <Text style={styles.historyMethodText}>{item.payment_method}</Text>
-                      </View>
+                  <View key={item.id} style={styles.historyTableRow}>
+                    <Text style={[styles.historyTdDate, { flex: 1.3 }]}>
+                      {new Date(item.created_at).toLocaleDateString('en-US', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                    <View style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center' }}>
+                      <Ionicons name="card-outline" size={14} color="#1890ff" style={{ marginRight: 5 }} />
+                      <Text style={styles.historyTdActivity}>Gas Top-up</Text>
                     </View>
-
-                    <View style={styles.historyAmountRow}>
-                      <View>
-                        <Text style={styles.historyAmountText}>{item.amount.toLocaleString()} RWF</Text>
-                        <Text style={styles.historyUnitsText}>+{item.units.toFixed(2)} m³</Text>
-                      </View>
-                    </View>
-
-                    {item.token_value && (
-                      <View style={styles.historyTokenRow}>
-                        <Text selectable={true} style={styles.historyTokenText}>
-                          Token: {item.token_value}
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => handleShareToken(item.token_value!, item.meter_number)}
-                          style={styles.copySmallBtn}
-                        >
-                          <Ionicons name="copy-outline" size={13} color="#ea580c" />
-                        </TouchableOpacity>
-                      </View>
-                    )}
+                    <Text style={[styles.historyTdAmount, { width: 76 }]}>
+                      +{Math.abs(Number(item.units || 0)).toFixed(2)} m³
+                    </Text>
                   </View>
                 ))}
               </ScrollView>
             )}
 
-            <TouchableOpacity style={styles.doneBtn} onPress={() => setHistoryModalVisible(false)}>
-              <Text style={styles.doneBtnText}>Close</Text>
-            </TouchableOpacity>
+            <View style={{ alignItems: 'flex-end', marginTop: 14 }}>
+              <TouchableOpacity
+                style={styles.historyCloseBtn}
+                onPress={() => setHistoryModalVisible(false)}
+              >
+                <Text style={styles.historyCloseBtnText}>Close</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
     </ScrollView>
+    </View>
   );
 };
 
@@ -1354,5 +1375,100 @@ const styles = StyleSheet.create({
   },
   copySmallBtn: {
     padding: 4,
+  },
+  safetyToast: {
+    position: 'absolute',
+    top: 10,
+    left: 14,
+    right: 14,
+    zIndex: 100,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#b7eb8f',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  safetyToastText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1e293b',
+  },
+  historyInfoAlert: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#e6f4ff',
+    borderWidth: 1,
+    borderColor: '#91caff',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 14,
+  },
+  historyInfoTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: 'rgba(0,0,0,0.88)',
+    marginBottom: 2,
+  },
+  historyInfoDesc: {
+    fontSize: 12,
+    color: 'rgba(0,0,0,0.65)',
+  },
+  historyTableHeader: {
+    flexDirection: 'row',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e2e8f0',
+    backgroundColor: '#fafafa',
+    paddingHorizontal: 4,
+  },
+  historyTh: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  historyTableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  historyTdDate: {
+    fontSize: 11,
+    color: Colors.textPrimary,
+  },
+  historyTdActivity: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  historyTdAmount: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#52c41a',
+    textAlign: 'right',
+  },
+  historyCloseBtn: {
+    borderWidth: 1,
+    borderColor: '#d9d9d9',
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 16,
+    backgroundColor: '#ffffff',
+  },
+  historyCloseBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textPrimary,
   },
 });

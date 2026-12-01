@@ -26,6 +26,9 @@
       "eas": {
         "projectId": "91e407ae-f7a7-45bb-8af6-7a2d3b621e47"
       }
-    }
+    },
+    "plugins": [
+      "expo-sharing"
+    ]
   }
 }

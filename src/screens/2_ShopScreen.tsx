@@ -17,16 +17,37 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
-import { shopService, profileService } from '../services/apiServices';
+import { shopService, profileService, gasService } from '../services/apiServices';
 
 const { width } = Dimensions.get('window');
 const PRODUCT_CARD_WIDTH = (width - 44) / 2;
 
+const getProductDetails = (p: any): { price: number; stock: number } | null => {
+  if (!p) return null;
+  if (p.price !== undefined) {
+    return { price: Number(p.price) || 0, stock: Number(p.stock ?? 0) };
+  }
+  if (p.variants && p.variants.length > 0) {
+    const v = p.variants[0];
+    const rwf = v.prices?.find((x: any) => x.currency_code?.toLowerCase() === 'rwf')?.amount;
+    const price = Number(rwf ?? v.prices?.[0]?.amount ?? 0);
+    const stock = Number(v.inventory_quantity ?? 0);
+    return { price, stock };
+  }
+  return null;
+};
+
 interface ShopScreenProps {
   onNavigateToOrders: () => void;
+  initialRetailerId?: string | null;
+  onNavigateToDiscover?: () => void;
 }
 
-export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) => {
+export const ShopScreen: React.FC<ShopScreenProps> = ({
+  onNavigateToOrders,
+  initialRetailerId,
+  onNavigateToDiscover,
+}) => {
   const [loading, setLoading] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -34,6 +55,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
   // Store & Location State
   const [linkedStores, setLinkedStores] = useState<any[]>([]);
   const [activeStore, setActiveStore] = useState<{ id: string; name: string; address: string } | null>(null);
+  const [canBuy, setCanBuy] = useState(true);
   const [storeModalVisible, setStoreModalVisible] = useState(false);
   const [currentLocation, setCurrentLocation] = useState('');
   const [locationModalVisible, setLocationModalVisible] = useState(false);
@@ -48,7 +70,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
   // Cart State
   const [cart, setCart] = useState<{ [id: string]: number }>({});
   const [cartModalVisible, setCartModalVisible] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'dashboard' | 'credit' | 'momo'>('dashboard');
+  const [checkoutModalVisible, setCheckoutModalVisible] = useState(false);
+  const [paymentCategory, setPaymentCategory] = useState<'big_wallet' | 'mobile_money'>('big_wallet');
+  const [paymentSubOption, setPaymentSubOption] = useState<'dashboard' | 'credit' | 'mtn' | 'airtel'>('dashboard');
+  const [gasRewardShare, setGasRewardShare] = useState<number>(12);
   const [momoPhone, setMomoPhone] = useState('');
 
   // Load Initial Customer Profile & Stores
@@ -66,15 +91,36 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
         if (data.address) setCurrentLocation(data.address);
         if (data.phone) setMomoPhone(data.phone);
 
-        if (data.linkedRetailers && data.linkedRetailers.length > 0) {
-          setLinkedStores(data.linkedRetailers);
-          const firstStore = data.linkedRetailers[0];
+        const linked: any[] = data.linkedRetailers || [];
+        setLinkedStores(linked);
+
+        if (initialRetailerId) {
+          const matched = linked.find((s) => String(s.id) === String(initialRetailerId));
+          if (matched) {
+            setActiveStore({
+              id: String(matched.id),
+              name: matched.shopName || matched.name,
+              address: matched.address || '',
+            });
+            setCanBuy(true);
+          } else {
+            setActiveStore({
+              id: String(initialRetailerId),
+              name: 'Retailer',
+              address: '',
+            });
+            setCanBuy(false);
+          }
+          loadProductsForStore(String(initialRetailerId), Boolean(matched));
+        } else if (linked.length > 0) {
+          const firstStore = linked[0];
           setActiveStore({
             id: String(firstStore.id),
             name: firstStore.shopName || firstStore.name,
             address: firstStore.address || '',
           });
-          loadProductsForStore(String(firstStore.id));
+          setCanBuy(true);
+          loadProductsForStore(String(firstStore.id), true);
         } else {
           setStoreModalVisible(true);
         }
@@ -91,7 +137,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
     }
   };
 
-  const loadProductsForStore = async (storeId: string) => {
+  const loadProductsForStore = async (storeId: string, defaultCanBuy?: boolean) => {
     setLoadingProducts(true);
     try {
       const res = await shopService.getProducts({ retailerId: storeId });
@@ -99,6 +145,20 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
         setProducts(res.data.products);
       } else if (res.data?.data) {
         setProducts(res.data.data);
+      }
+
+      if (res.data?.canBuy !== undefined) {
+        setCanBuy(Boolean(res.data.canBuy));
+      } else if (defaultCanBuy !== undefined) {
+        setCanBuy(defaultCanBuy);
+      }
+
+      if (res.data?.retailerInfo) {
+        setActiveStore({
+          id: String(storeId),
+          name: res.data.retailerInfo.shopName || res.data.retailerInfo.name || 'Retailer',
+          address: res.data.retailerInfo.address || '',
+        });
       }
     } catch (err: any) {
       console.error('[Shop Load Products Error]', err.response?.data || err.message);
@@ -110,7 +170,29 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
 
   useEffect(() => {
     loadInitialProfile();
-  }, []);
+  }, [initialRetailerId]);
+
+  // Web parity: Re-fetch fresh reward wallet ID & gas reward share when Checkout modal opens
+  useEffect(() => {
+    if (!checkoutModalVisible) return;
+    const fetchFreshRewardConfig = async () => {
+      try {
+        const [profileRes, configRes] = await Promise.all([
+          profileService.getProfile(),
+          gasService.getConfig(),
+        ]);
+        if (profileRes.data?.success && profileRes.data?.data) {
+          setGasRewardWalletId(profileRes.data.data.gas_reward_wallet_id || profileRes.data.data.phone || null);
+        }
+        if (configRes.data?.success && configRes.data?.data?.gas_reward_share !== undefined) {
+          setGasRewardShare(Number(configRes.data.data.gas_reward_share));
+        }
+      } catch (err) {
+        console.error('[Shop Checkout Config Error]', err);
+      }
+    };
+    fetchFreshRewardConfig();
+  }, [checkoutModalVisible]);
 
   const filteredProducts = products.filter((p) => {
     const matchCat =
@@ -124,20 +206,93 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
   const cartItemCount = Object.values(cart).reduce((a, b) => a + b, 0);
   const cartTotal = Object.entries(cart).reduce((sum, [id, qty]) => {
     const prod = products.find((p) => String(p.id) === id);
-    return sum + (prod ? (prod.price || 0) * qty : 0);
+    const details = getProductDetails(prod);
+    return sum + (details ? details.price * qty : 0);
   }, 0);
 
   const handleUpdateQuantity = (productId: string, delta: number) => {
+    if (delta > 0 && !canBuy) {
+      Alert.alert(
+        'Link Required',
+        'You must be linked to this retailer to add items to cart. Send a link request first.'
+      );
+      return;
+    }
+
+    const prod = products.find((p) => String(p.id) === productId);
+    const details = getProductDetails(prod);
+    const stock = details?.stock ?? 0;
+    const current = cart[productId] || 0;
+
+    if (delta > 0) {
+      if (stock <= 0) {
+        Alert.alert('Out of Stock', 'This product is out of stock.');
+        return;
+      }
+      if (current >= stock) {
+        Alert.alert('Stock Limit', `Only ${stock} units available in stock.`);
+        return;
+      }
+    }
+
     setCart((prev) => {
-      const current = prev[productId] || 0;
-      const next = current + delta;
+      const prevQty = prev[productId] || 0;
+      const next = prevQty + delta;
       if (next <= 0) {
         const copy = { ...prev };
         delete copy[productId];
         return copy;
       }
-      return { ...prev, [productId]: next };
+      return { ...prev, [productId]: Math.min(next, stock > 0 ? stock : next) };
     });
+  };
+
+  const handleRemoveFromCart = (productId: string) => {
+    setCart((prev) => {
+      const copy = { ...prev };
+      delete copy[productId];
+      return copy;
+    });
+  };
+
+  const handleProceedToCheckout = () => {
+    if (!canBuy) {
+      Alert.alert(
+        'Link Required',
+        'You must be approved by this retailer before placing orders. Please send a link request and wait for approval.'
+      );
+      return;
+    }
+
+    for (const [id, qty] of Object.entries(cart)) {
+      const prod = products.find((p) => String(p.id) === id);
+      if (prod) {
+        const details = getProductDetails(prod);
+        const availableStock = details?.stock ?? 0;
+        if (qty > availableStock) {
+          Alert.alert(
+            'Stock Exceeded',
+            `Cannot proceed. ${prod.name || prod.title || 'Product'} quantity in cart (${qty}) exceeds available stock (${availableStock}).`
+          );
+          return;
+        }
+      }
+    }
+
+    setCartModalVisible(false);
+    setCheckoutModalVisible(true);
+  };
+
+  const handleSaveLocation = async () => {
+    try {
+      if (currentLocation.trim()) {
+        await profileService.updateProfile({ address: currentLocation.trim() });
+      }
+    } catch (err) {
+      console.error('[Location Update Error]', err);
+    } finally {
+      setLocationModalVisible(false);
+    }
   };
 
   const handleCheckoutSubmit = async () => {
@@ -145,69 +300,75 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
       Alert.alert('Store Required', 'Please select a linked store before ordering.');
       return;
     }
+    if (!canBuy) {
+      Alert.alert(
+        'Link Required',
+        'You must be linked to this retailer to place orders. Send a link request first.'
+      );
+      return;
+    }
+
+    let backendMethod: 'wallet' | 'credit_wallet' | 'mobile_money' = 'wallet';
+    if (paymentCategory === 'big_wallet') {
+      backendMethod = paymentSubOption === 'credit' ? 'credit_wallet' : 'wallet';
+    } else if (paymentCategory === 'mobile_money') {
+      backendMethod = 'mobile_money';
+      const cleaned = momoPhone.replace(/\D/g, '');
+      if (!/^[0-9]{10,12}$/.test(cleaned)) {
+        Alert.alert('Invalid Phone', 'Please enter a valid 10-digit mobile number.');
+        return;
+      }
+    }
 
     setSubmittingOrder(true);
     try {
-      let backendMethod: 'wallet' | 'credit_wallet' | 'mobile_money' = 'wallet';
-      if (paymentMethod === 'credit') backendMethod = 'credit_wallet';
-      if (paymentMethod === 'momo') backendMethod = 'mobile_money';
-
+      const isCredit = paymentCategory === 'big_wallet' && paymentSubOption === 'credit';
       const payload = {
         retailerId: Number(activeStore.id),
         items: Object.entries(cart).map(([id, qty]) => {
           const prod = products.find((p) => String(p.id) === id);
+          const details = getProductDetails(prod);
           return {
             productId: Number(id),
             quantity: qty,
-            price: prod ? prod.price : 0,
+            price: details ? details.price : 0,
           };
         }),
         paymentMethod: backendMethod,
-        phone: backendMethod === 'mobile_money' ? momoPhone : undefined,
-        gasRewardWalletId: paymentMethod === 'credit' ? null : gasRewardWalletId,
+        phone: backendMethod === 'mobile_money' ? momoPhone.trim() : undefined,
+        gasRewardWalletId: isCredit ? null : (gasRewardWalletId || null),
         total: cartTotal,
+        metadata: {
+          provider: paymentCategory === 'mobile_money' ? paymentSubOption : undefined,
+        },
       };
 
       const res = await shopService.createOrder(payload);
 
       if (res.data?.success) {
         const orderStatus = res.data.order?.status;
-        if (orderStatus === 'pending_payment') {
+        loadProductsForStore(activeStore.id, canBuy);
+        setCart({});
+        setCheckoutModalVisible(false);
+
+        if (orderStatus === 'pending_payment' || orderStatus === 'pending') {
           Alert.alert(
             'Payment Request Sent',
-            'Please approve the prompt sent to your phone. The order will be confirmed upon PIN approval.',
-            [
-              {
-                text: 'Track Order',
-                onPress: () => {
-                  setCart({});
-                  setCartModalVisible(false);
-                  onNavigateToOrders();
-                },
-              },
-            ]
+            'Payment request sent! Please ask the customer to approve the prompt on their phone. The order will be confirmed automatically once payment is completed.',
+            [{ text: 'Track Order', onPress: onNavigateToOrders }]
           );
         } else {
           Alert.alert(
-            'Order Confirmed!',
-            `Order successfully placed with ${activeStore.name}! Free Gas Rewards have been added to your Gas Reward ID: ${gasRewardWalletId}`,
-            [
-              {
-                text: 'View Orders',
-                onPress: () => {
-                  setCart({});
-                  setCartModalVisible(false);
-                  onNavigateToOrders();
-                },
-              },
-            ]
+            'Success!',
+            'Order placed successfully!',
+            [{ text: 'View Orders', onPress: onNavigateToOrders }]
           );
         }
       }
     } catch (err: any) {
       console.error('[Checkout Error]', err.response?.data || err.message);
       const msg = err.response?.data?.error || err.response?.data?.message || 'Payment / Order creation failed';
-      Alert.alert('Checkout Failed', msg);
+      Alert.alert('Payment Failed', msg);
     } finally {
       setSubmittingOrder(false);
     }
@@ -278,19 +439,61 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
           })}
         </ScrollView>
 
+        {/* Read-Only Banner for unlinked retailers (matching web ShopPage) */}
+        {!canBuy && initialRetailerId ? (
+          <View style={styles.readOnlyBanner}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <Ionicons name="lock-closed-outline" size={16} color="#d46b08" style={{ marginRight: 6 }} />
+              <Text style={styles.readOnlyTitle}>Read-Only Mode - Link Required to Order</Text>
+            </View>
+            <Text style={styles.readOnlyDesc}>
+              You are viewing {activeStore?.name || 'this retailer'}&apos;s products. To place orders, you must first send a link request and wait for approval.
+            </Text>
+            {onNavigateToDiscover ? (
+              <View style={styles.readOnlyActions}>
+                <TouchableOpacity style={styles.sendLinkBtn} onPress={onNavigateToDiscover} activeOpacity={0.85}>
+                  <Ionicons name="send" size={12} color="#ffffff" style={{ marginRight: 4 }} />
+                  <Text style={styles.sendLinkBtnText}>Send Link Request</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.viewAllRetailersBtn} onPress={onNavigateToDiscover} activeOpacity={0.85}>
+                  <Text style={styles.viewAllRetailersText}>View All Retailers</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {/* Active Store Indicator / Switcher */}
         {activeStore ? (
-          <View style={styles.activeStoreBanner}>
-            <View style={styles.storeIconCircle}>
+          <View
+            style={[
+              styles.activeStoreBanner,
+              !canBuy && { borderColor: '#ffd591', backgroundColor: '#fffbe6' },
+            ]}
+          >
+            <View style={[styles.storeIconCircle, !canBuy && { backgroundColor: '#faad14' }]}>
               <Ionicons name="storefront" size={16} color="#ffffff" />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.activeStoreLabel}>Shopping from:</Text>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={styles.activeStoreLabel}>
+                {canBuy ? 'Linked - Can Order' : 'Not Linked - View Only'}
+              </Text>
               <Text style={styles.activeStoreName}>{activeStore.name}</Text>
+              {activeStore.address ? (
+                <Text style={styles.activeStoreAddress} numberOfLines={1}>
+                  {activeStore.address}
+                </Text>
+              ) : null}
             </View>
-            <TouchableOpacity style={styles.switchStoreBtn} onPress={() => setStoreModalVisible(true)}>
-              <Text style={styles.switchStoreText}>Change Store</Text>
-            </TouchableOpacity>
+            {initialRetailerId && onNavigateToDiscover ? (
+              <TouchableOpacity style={styles.switchStoreBtn} onPress={onNavigateToDiscover}>
+                <Text style={styles.switchStoreText}>Back to Retailers</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity style={styles.switchStoreBtn} onPress={() => setStoreModalVisible(true)}>
+                <Text style={styles.switchStoreText}>Change Store</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           <View style={styles.emptyStoreContainer}>
@@ -316,43 +519,91 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
         ) : (
           <View style={styles.productGrid}>
             {filteredProducts.map((product) => {
+              const details = getProductDetails(product);
+              if (!details) return null;
               const pId = String(product.id);
               const qty = cart[pId] || 0;
               const imgUrl = product.image || product.thumbnail;
-              // || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=400'
+              const { price, stock } = details;
+              const categoryName = product.categories?.[0]?.name || product.category || 'GENERAL';
+
+              const stockStyle =
+                stock === 0
+                  ? { bg: '#fff1f0', border: '#ffa39e', text: '#cf1322', label: 'OUT OF STOCK' }
+                  : stock <= 5
+                  ? { bg: '#fff7e6', border: '#ffd591', text: '#d46b08', label: `${stock} LEFT` }
+                  : { bg: '#f1f5f9', border: '#e2e8f0', text: '#475569', label: `${stock} in stock` };
+
               return (
                 <View key={pId} style={styles.productCard}>
-                  <Image source={{ uri: imgUrl }} style={styles.productImage} resizeMode="cover" />
-                  <View style={styles.stockBadge}>
-                    <Text style={styles.stockBadgeText}>{product.stock || product.inventory_quantity || 0} in stock</Text>
-                  </View>
+                  {imgUrl ? (
+                    <Image source={{ uri: imgUrl }} style={styles.productImage} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.productImagePlaceholder}>
+                      <Text style={styles.productPlaceholderText}>Product</Text>
+                    </View>
+                  )}
 
                   <View style={styles.productInfo}>
-                    <Text style={styles.productName} numberOfLines={2}>
-                      {product.name || product.title}
-                    </Text>
-                    <Text style={styles.productPrice}>{(product.price || 0).toLocaleString()} RWF</Text>
-
-                    {qty === 0 ? (
-                      <TouchableOpacity
-                        style={styles.addBtn}
-                        activeOpacity={0.8}
-                        onPress={() => handleUpdateQuantity(pId, 1)}
+                    <View style={styles.cardMetaRow}>
+                      <Text style={styles.cardCategoryText} numberOfLines={1}>
+                        {categoryName}
+                      </Text>
+                      <View
+                        style={[
+                          styles.stockTag,
+                          { backgroundColor: stockStyle.bg, borderColor: stockStyle.border },
+                        ]}
                       >
-                        <Ionicons name="add" size={16} color="#ffffff" />
-                        <Text style={styles.addBtnText}>Add</Text>
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.qtyStepper}>
-                        <TouchableOpacity style={styles.stepBtn} onPress={() => handleUpdateQuantity(pId, -1)}>
-                          <Ionicons name="remove" size={14} color="#ffffff" />
-                        </TouchableOpacity>
-                        <Text style={styles.qtyText}>{qty}</Text>
-                        <TouchableOpacity style={styles.stepBtn} onPress={() => handleUpdateQuantity(pId, 1)}>
-                          <Ionicons name="add" size={14} color="#ffffff" />
-                        </TouchableOpacity>
+                        <Text style={[styles.stockTagText, { color: stockStyle.text }]}>
+                          {stockStyle.label}
+                        </Text>
                       </View>
-                    )}
+                    </View>
+
+                    <Text style={styles.productName} numberOfLines={2}>
+                      {product.name || product.title || 'Product'}
+                    </Text>
+
+                    <View style={styles.cardBottomRow}>
+                      <Text style={styles.productPrice}>{price.toLocaleString()} RWF</Text>
+
+                      {!canBuy ? (
+                        <TouchableOpacity
+                          style={styles.lockBtn}
+                          onPress={() =>
+                            Alert.alert('Link Required', 'Link with this retailer to order')
+                          }
+                        >
+                          <Ionicons name="lock-closed-outline" size={14} color="#94a3b8" />
+                        </TouchableOpacity>
+                      ) : qty === 0 ? (
+                        <TouchableOpacity
+                          style={[styles.circleAddBtn, stock === 0 && styles.circleAddBtnDisabled]}
+                          activeOpacity={0.8}
+                          disabled={stock === 0}
+                          onPress={() => handleUpdateQuantity(pId, 1)}
+                        >
+                          <Ionicons name="add" size={18} color="#ffffff" />
+                        </TouchableOpacity>
+                      ) : (
+                        <View style={styles.qtyStepper}>
+                          <TouchableOpacity
+                            style={styles.stepBtn}
+                            onPress={() => handleUpdateQuantity(pId, -1)}
+                          >
+                            <Ionicons name="remove" size={13} color="#ffffff" />
+                          </TouchableOpacity>
+                          <Text style={styles.qtyText}>{qty}</Text>
+                          <TouchableOpacity
+                            style={[styles.stepBtn, qty >= stock && { opacity: 0.4 }]}
+                            onPress={() => handleUpdateQuantity(pId, 1)}
+                          >
+                            <Ionicons name="add" size={13} color="#ffffff" />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
                   </View>
                 </View>
               );
@@ -402,8 +653,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
                       name: store.shopName || store.name,
                       address: store.address || '',
                     };
+                    if (activeStore?.id !== chosen.id) {
+                      setCart({});
+                    }
                     setActiveStore(chosen);
-                    loadProductsForStore(String(store.id));
+                    setCanBuy(true);
+                    loadProductsForStore(String(store.id), true);
                     setStoreModalVisible(false);
                   }}
                 >
@@ -448,7 +703,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
             />
             <TouchableOpacity
               style={styles.confirmCheckoutBtn}
-              onPress={() => setLocationModalVisible(false)}
+              onPress={handleSaveLocation}
             >
               <Text style={styles.confirmCheckoutText}>Save Location</Text>
             </TouchableOpacity>
@@ -456,50 +711,71 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Cart & Checkout Drawer Modal */}
-      <Modal visible={cartModalVisible} transparent animationType="slide">
+      {/* STEP 1: Cart Drawer Modal ("Your Cart") */}
+      <Modal visible={cartModalVisible} transparent animationType="slide" onRequestClose={() => setCartModalVisible(false)}>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <View style={styles.cartDrawerContainer}>
             <View style={styles.cartHeader}>
-              <Text style={styles.cartTitle}>Your Shopping Cart</Text>
+              <Text style={styles.cartTitle}>Your Cart</Text>
               <TouchableOpacity onPress={() => setCartModalVisible(false)}>
                 <Ionicons name="close" size={24} color={Colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView
-              style={{ maxHeight: 260 }}
+              style={{ maxHeight: 340 }}
               automaticallyAdjustKeyboardInsets={true}
               keyboardShouldPersistTaps="always"
             >
               {Object.entries(cart).length === 0 ? (
-                <Text style={{ textAlign: 'center', padding: 20, color: Colors.textMuted }}>Your cart is empty</Text>
+                <View style={{ alignItems: 'center', paddingVertical: 32 }}>
+                  <Ionicons name="cart-outline" size={44} color="#cbd5e1" />
+                  <Text style={{ textAlign: 'center', marginTop: 10, color: Colors.textMuted }}>Cart is empty</Text>
+                </View>
               ) : (
                 Object.entries(cart).map(([id, qty]) => {
                   const item = products.find((p) => String(p.id) === id);
                   if (!item) return null;
+                  const details = getProductDetails(item);
+                  const unitPrice = details?.price ?? 0;
+                  const availableStock = details?.stock ?? 0;
+                  const thumb = item.image || item.thumbnail;
+
                   return (
                     <View key={id} style={styles.cartItemRow}>
-                      <Image
-                        source={{ uri: item.image || item.thumbnail || 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=400' }}
-                        style={styles.cartItemThumb}
-                      />
+                      {thumb ? (
+                        <Image source={{ uri: thumb }} style={styles.cartItemThumb} />
+                      ) : (
+                        <View style={[styles.cartItemThumb, { alignItems: 'center', justifyContent: 'center' }]}>
+                          <Ionicons name="cube-outline" size={20} color="#94a3b8" />
+                        </View>
+                      )}
                       <View style={{ flex: 1, marginHorizontal: 10 }}>
                         <Text style={styles.cartItemName} numberOfLines={1}>
                           {item.name || item.title}
                         </Text>
-                        <Text style={styles.cartItemPrice}>{(item.price || 0).toLocaleString()} RWF</Text>
+                        <Text style={styles.cartItemPrice}>{unitPrice.toLocaleString()} RWF</Text>
                       </View>
                       <View style={styles.cartStepperMini}>
                         <TouchableOpacity onPress={() => handleUpdateQuantity(id, -1)}>
-                          <Ionicons name="remove-circle-outline" size={20} color={Colors.danger} />
+                          <Ionicons name="remove-outline" size={18} color={Colors.textPrimary} />
                         </TouchableOpacity>
-                        <Text style={{ marginHorizontal: 8, fontWeight: '700' }}>{qty}</Text>
-                        <TouchableOpacity onPress={() => handleUpdateQuantity(id, 1)}>
-                          <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
+                        <Text style={{ marginHorizontal: 10, fontWeight: '700', fontSize: 13 }}>{qty}</Text>
+                        <TouchableOpacity
+                          onPress={() => handleUpdateQuantity(id, 1)}
+                          style={qty >= availableStock ? { opacity: 0.35 } : undefined}
+                        >
+                          <Ionicons name="add-outline" size={18} color={Colors.textPrimary} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={styles.deleteCartItemBtn}
+                          onPress={() => handleRemoveFromCart(id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Ionicons name="trash-outline" size={16} color="#ff4d4f" />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -508,71 +784,226 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({ onNavigateToOrders }) =>
               )}
             </ScrollView>
 
-            {/* Payment & Rewards Banner */}
-            <View style={styles.rewardAlert}>
-              <Ionicons name="gift-outline" size={18} color="#065f46" style={{ marginRight: 6 }} />
-              <Text style={styles.rewardAlertText}>
-                Gas Reward ID: <Text style={{ fontWeight: '800' }}>{gasRewardWalletId || 'Auto'}</Text> (Earns 12% Free Gas)
-              </Text>
-            </View>
-
-            {/* Payment Method Selector */}
-            <Text style={styles.paymentSectionLabel}>Payment Method:</Text>
-            <View style={styles.paymentMethodsRow}>
-              <TouchableOpacity
-                style={[styles.paymentMethodOption, paymentMethod === 'dashboard' && styles.paymentMethodOptionActive]}
-                onPress={() => setPaymentMethod('dashboard')}
-              >
-                <Text style={[styles.paymentMethodText, paymentMethod === 'dashboard' && styles.paymentMethodTextActive]}>
-                  Dashboard Wallet
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.paymentMethodOption, paymentMethod === 'credit' && styles.paymentMethodOptionActive]}
-                onPress={() => setPaymentMethod('credit')}
-              >
-                <Text style={[styles.paymentMethodText, paymentMethod === 'credit' && styles.paymentMethodTextActive]}>
-                  Credit Wallet
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.paymentMethodOption, paymentMethod === 'momo' && styles.paymentMethodOptionActive]}
-                onPress={() => setPaymentMethod('momo')}
-              >
-                <Text style={[styles.paymentMethodText, paymentMethod === 'momo' && styles.paymentMethodTextActive]}>
-                  MTN MoMo
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {paymentMethod === 'momo' && (
-              <TextInput
-                style={[styles.inputBoxSingle, { marginBottom: 12 }]}
-                placeholder="Enter MTN MoMo Number (e.g. 078XXXXXXX)"
-                value={momoPhone}
-                onChangeText={setMomoPhone}
-                keyboardType="phone-pad"
-              />
-            )}
-
-            {/* Cart Total & Checkout Button */}
-            <View style={styles.cartFooter}>
-              <View>
-                <Text style={styles.cartTotalLabel}>Total Amount:</Text>
-                <Text style={styles.cartTotalValue}>{cartTotal.toLocaleString()} RWF</Text>
+            {Object.entries(cart).length > 0 ? (
+              <View style={styles.cartFooterColumn}>
+                <View style={styles.cartTotalRow}>
+                  <Text style={styles.cartTotalLabel}>Total</Text>
+                  <Text style={styles.cartTotalValue}>{cartTotal.toLocaleString()} RWF</Text>
+                </View>
+                <TouchableOpacity
+                  style={[styles.blueCheckoutBtn, !canBuy && { backgroundColor: Colors.textMuted }]}
+                  disabled={!canBuy}
+                  onPress={handleProceedToCheckout}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.confirmCheckoutText}>Checkout</Text>
+                </TouchableOpacity>
               </View>
+            ) : null}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* STEP 2: Checkout Modal (matching web Checkout Modal) */}
+      <Modal visible={checkoutModalVisible} transparent animationType="slide" onRequestClose={() => { if (!submittingOrder) setCheckoutModalVisible(false); }}>
+        <KeyboardAvoidingView
+          style={styles.modalBackdrop}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.cartDrawerContainer}>
+            <View style={styles.cartHeader}>
+              <Text style={styles.cartTitle}>Checkout</Text>
+              <TouchableOpacity onPress={() => !submittingOrder && setCheckoutModalVisible(false)}>
+                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              style={{ maxHeight: 480 }}
+              showsVerticalScrollIndicator={false}
+              automaticallyAdjustKeyboardInsets={true}
+              keyboardShouldPersistTaps="always"
+            >
+              {/* Green Total Box */}
+              <View style={styles.checkoutTotalCard}>
+                <Text style={styles.checkoutTotalHint}>Total</Text>
+                <Text style={styles.checkoutTotalAmount}>{cartTotal.toLocaleString()} RWF</Text>
+              </View>
+
+              <Text style={styles.paymentSectionLabel}>Payment Method</Text>
+
+              {/* Group 1: BIG Wallet */}
               <TouchableOpacity
-                style={[styles.confirmCheckoutBtn, (cartTotal === 0 || submittingOrder) && { backgroundColor: Colors.textMuted }]}
-                disabled={cartTotal === 0 || submittingOrder}
+                activeOpacity={0.85}
+                style={[
+                  styles.paymentGroupCard,
+                  paymentCategory === 'big_wallet' && styles.paymentGroupCardActive,
+                ]}
+                onPress={() => {
+                  setPaymentCategory('big_wallet');
+                  if (paymentSubOption !== 'dashboard' && paymentSubOption !== 'credit') {
+                    setPaymentSubOption('dashboard');
+                  }
+                }}
+              >
+                <View style={styles.radioRow}>
+                  <Ionicons
+                    name={paymentCategory === 'big_wallet' ? 'radio-button-on' : 'radio-button-off'}
+                    size={18}
+                    color={paymentCategory === 'big_wallet' ? '#10b981' : '#94a3b8'}
+                  />
+                  <Text style={styles.paymentGroupTitle}>BIG Wallet</Text>
+                </View>
+
+                {paymentCategory === 'big_wallet' ? (
+                  <View style={styles.subOptionsWrap}>
+                    <TouchableOpacity
+                      style={styles.subOptionRow}
+                      onPress={() => setPaymentSubOption('dashboard')}
+                    >
+                      <Ionicons
+                        name={paymentSubOption === 'dashboard' ? 'radio-button-on' : 'radio-button-off'}
+                        size={16}
+                        color={paymentSubOption === 'dashboard' ? '#10b981' : '#94a3b8'}
+                      />
+                      <Text style={styles.subOptionText}>Dashboard Wallet</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.subOptionRow}
+                      onPress={() => setPaymentSubOption('credit')}
+                    >
+                      <Ionicons
+                        name={paymentSubOption === 'credit' ? 'radio-button-on' : 'radio-button-off'}
+                        size={16}
+                        color={paymentSubOption === 'credit' ? '#10b981' : '#94a3b8'}
+                      />
+                      <Text style={styles.subOptionText}>Credit Wallet</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+
+              {/* Group 2: Mobile Money */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={[
+                  styles.paymentGroupCard,
+                  paymentCategory === 'mobile_money' && styles.paymentGroupCardActive,
+                ]}
+                onPress={() => {
+                  setPaymentCategory('mobile_money');
+                  if (paymentSubOption !== 'mtn' && paymentSubOption !== 'airtel') {
+                    setPaymentSubOption('mtn');
+                  }
+                }}
+              >
+                <View style={styles.radioRow}>
+                  <Ionicons
+                    name={paymentCategory === 'mobile_money' ? 'radio-button-on' : 'radio-button-off'}
+                    size={18}
+                    color={paymentCategory === 'mobile_money' ? '#10b981' : '#94a3b8'}
+                  />
+                  <Text style={styles.paymentGroupTitle}>Mobile Money</Text>
+                </View>
+
+                {paymentCategory === 'mobile_money' ? (
+                  <View style={styles.subOptionsWrap}>
+                    <TouchableOpacity
+                      style={styles.subOptionRow}
+                      onPress={() => setPaymentSubOption('mtn')}
+                    >
+                      <Ionicons
+                        name={paymentSubOption === 'mtn' ? 'radio-button-on' : 'radio-button-off'}
+                        size={16}
+                        color={paymentSubOption === 'mtn' ? '#10b981' : '#94a3b8'}
+                      />
+                      <Text style={styles.subOptionText}>MTN Mobile Money</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.subOptionRow}
+                      onPress={() => setPaymentSubOption('airtel')}
+                    >
+                      <Ionicons
+                        name={paymentSubOption === 'airtel' ? 'radio-button-on' : 'radio-button-off'}
+                        size={16}
+                        color={paymentSubOption === 'airtel' ? '#10b981' : '#94a3b8'}
+                      />
+                      <Text style={styles.subOptionText}>Airtel Money</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+
+              {/* Mobile Number input when Mobile Money selected */}
+              {paymentCategory === 'mobile_money' ? (
+                <View style={{ marginBottom: 14 }}>
+                  <Text style={styles.paymentSectionLabel}>Mobile Number</Text>
+                  <TextInput
+                    style={styles.inputBoxSingle}
+                    placeholder="e.g., 0788123456"
+                    placeholderTextColor={Colors.textMuted}
+                    value={momoPhone}
+                    onChangeText={setMomoPhone}
+                    keyboardType="phone-pad"
+                    maxLength={12}
+                  />
+                </View>
+              ) : null}
+
+              {/* Gas Rewards Section (hidden for Credit Wallet, matching web) */}
+              {!(paymentCategory === 'big_wallet' && paymentSubOption === 'credit') ? (
+                <View style={styles.gasRewardsCard}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+                    <Ionicons name="star" size={14} color="#389e0d" style={{ marginRight: 5 }} />
+                    <Text style={styles.gasRewardsTitle}>Earn Gas Rewards!</Text>
+                  </View>
+                  <Text style={styles.gasRewardsDesc}>
+                    You will receive {gasRewardShare}% of your purchase as gas units, credited to your Gas Reward Wallet.
+                  </Text>
+                  {gasRewardWalletId ? (
+                    <>
+                      <Text style={styles.gasRewardIdLabel}>Gas Reward Wallet ID</Text>
+                      <View style={styles.gasRewardReadonlyBox}>
+                        <Ionicons name="wallet-outline" size={15} color="#6b7280" />
+                        <Text style={styles.gasRewardIdValue}>{gasRewardWalletId}</Text>
+                        <Ionicons name="lock-closed-outline" size={14} color="#9ca3af" />
+                      </View>
+                      <Text style={styles.gasRewardHelper}>
+                        Auto-filled from your account. This cannot be changed at checkout.
+                      </Text>
+                    </>
+                  ) : (
+                    <Text style={[styles.gasRewardHelper, { color: '#d46b08', marginTop: 6 }]}>
+                      No Reward ID found. Rewards cannot be credited. Please contact support.
+                    </Text>
+                  )}
+                </View>
+              ) : (
+                <View style={styles.noRewardsAlert}>
+                  <Ionicons name="information-circle" size={18} color="#1677ff" style={{ marginRight: 8, marginTop: 1 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.noRewardsTitle}>No Rewards</Text>
+                    <Text style={styles.noRewardsDesc}>
+                      Purchases made with Credit Wallet are not eligible for gas rewards.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Pay Now Button */}
+              <TouchableOpacity
+                style={[styles.blueCheckoutBtn, submittingOrder && { opacity: 0.65 }]}
+                disabled={submittingOrder}
                 onPress={handleCheckoutSubmit}
+                activeOpacity={0.85}
               >
                 {submittingOrder ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
-                  <Text style={styles.confirmCheckoutText}>Confirm & Pay</Text>
+                  <Text style={styles.confirmCheckoutText}>Pay Now</Text>
                 )}
               </TouchableOpacity>
-            </View>
+            </ScrollView>
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -715,6 +1146,61 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: Colors.textPrimary,
+  },
+  activeStoreAddress: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 1,
+  },
+  readOnlyBanner: {
+    backgroundColor: '#fffbe6',
+    borderWidth: 1,
+    borderColor: '#ffe58f',
+    borderRadius: 12,
+    padding: 12,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  readOnlyTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#d46b08',
+  },
+  readOnlyDesc: {
+    fontSize: 12,
+    color: 'rgba(0,0,0,0.65)',
+    lineHeight: 17,
+    marginBottom: 8,
+  },
+  readOnlyActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sendLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#52c41a',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+  sendLinkBtnText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  viewAllRetailersBtn: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#d9d9d9',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+  },
+  viewAllRetailersText: {
+    color: Colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '500',
   },
   switchStoreBtn: {
     paddingHorizontal: 10,
@@ -1067,5 +1553,216 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 14,
     fontWeight: '700',
+  },
+  productImagePlaceholder: {
+    width: '100%',
+    height: 125,
+    backgroundColor: '#d9d9d9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  productPlaceholderText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#8c8c8c',
+  },
+  cardMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+    gap: 4,
+  },
+  cardCategoryText: {
+    flex: 1,
+    fontSize: 10,
+    fontWeight: '700',
+    color: Colors.textMuted,
+  },
+  stockTag: {
+    borderWidth: 1,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  stockTagText: {
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  cardBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  circleAddBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#1677ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  circleAddBtnDisabled: {
+    backgroundColor: '#cbd5e1',
+  },
+  lockBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    backgroundColor: '#f8fafc',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteCartItemBtn: {
+    marginLeft: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#ffa39e',
+    backgroundColor: '#fff1f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cartFooterColumn: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    paddingTop: 12,
+    marginTop: 6,
+  },
+  cartTotalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  blueCheckoutBtn: {
+    backgroundColor: '#1677ff',
+    paddingVertical: 13,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkoutTotalCard: {
+    backgroundColor: '#f0fdf4',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  checkoutTotalHint: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  checkoutTotalAmount: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#10b981',
+    marginTop: 2,
+  },
+  paymentGroupCard: {
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+    backgroundColor: '#ffffff',
+  },
+  paymentGroupCardActive: {
+    borderColor: '#10b981',
+    backgroundColor: '#f6ffed',
+  },
+  radioRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  paymentGroupTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    marginLeft: 8,
+  },
+  subOptionsWrap: {
+    paddingLeft: 26,
+    marginTop: 8,
+    gap: 8,
+  },
+  subOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  subOptionText: {
+    fontSize: 13,
+    color: Colors.textPrimary,
+    marginLeft: 8,
+  },
+  gasRewardsCard: {
+    backgroundColor: '#f6ffed',
+    borderWidth: 1,
+    borderColor: '#b7eb8f',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 16,
+  },
+  gasRewardsTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#389e0d',
+  },
+  gasRewardsDesc: {
+    fontSize: 12,
+    color: Colors.textPrimary,
+    lineHeight: 17,
+    marginBottom: 8,
+  },
+  gasRewardIdLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+    marginBottom: 4,
+  },
+  gasRewardReadonlyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    gap: 8,
+  },
+  gasRewardIdValue: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+  },
+  gasRewardHelper: {
+    fontSize: 11,
+    color: '#6b7280',
+    marginTop: 4,
+  },
+  noRewardsAlert: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#e6f4ff',
+    borderWidth: 1,
+    borderColor: '#91caff',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 16,
+  },
+  noRewardsTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+  },
+  noRewardsDesc: {
+    fontSize: 12,
+    color: Colors.textSecondary,
+    marginTop: 2,
   },
 });
