@@ -870,7 +870,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         <Modal visible={registerModalVisible} transparent animationType="slide">
           <KeyboardAvoidingView
             style={styles.sheetOverlay}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
           >
             <View style={[styles.sheetContainer, { backgroundColor: colors.card }]}>
               <View style={styles.sheetHeader}>
@@ -943,7 +943,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Password (Min 6 chars) *</Text>
                 <View style={[styles.modalInputWithEye, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <TextInput
-                    style={[styles.modalFlexInput, isDark && { color: colors.textPrimary }]}
+                    style={[styles.modalFlexInput, { color: colors.textPrimary }]}
                     placeholder="Enter account password"
                     placeholderTextColor="#94a3b8"
                     secureTextEntry={!showRegPassword}
@@ -1011,7 +1011,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         <Modal visible={forgotModalVisible} transparent animationType="fade">
           <KeyboardAvoidingView
             style={styles.sheetOverlay}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            behavior="padding"
           >
             <View style={[styles.sheetContainer, { maxHeight: '70%', backgroundColor: colors.card }]}>
               <View style={styles.sheetHeader}>
@@ -1403,6 +1403,7 @@ const styles = StyleSheet.create({
   paddingHorizontal: 12,
   paddingVertical: 10,
   fontSize: 14,
+  color: '#0f172a',
   backgroundColor: '#f8fafc',
 },
   modalInputWithEye: {
@@ -1418,6 +1419,7 @@ const styles = StyleSheet.create({
   flex: 1,
   paddingVertical: 10,
   fontSize: 14,
+  color: '#0f172a',
 },
   modalActionBtn: {
   backgroundColor: '#059669',
