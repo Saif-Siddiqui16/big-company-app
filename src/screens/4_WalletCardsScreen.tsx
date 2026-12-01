@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { walletService } from '../services/apiServices';
 import api from '../services/apiClient';
 
@@ -46,6 +47,7 @@ const getStatusBadge = (status?: string) => {
 };
 
 export const WalletCardsScreen: React.FC = () => {
+  const { isDark, colors } = useTheme();
   const [activeTab, setActiveTab] = useState<'tx' | 'loans' | 'nfc' | 'dash_ledger' | 'credit_ledger'>('tx');
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -408,7 +410,7 @@ export const WalletCardsScreen: React.FC = () => {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={[Colors.primary]} />}
@@ -416,14 +418,14 @@ export const WalletCardsScreen: React.FC = () => {
       {/* Header matching web */}
       <View style={styles.pageHeader}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Ionicons name="wallet-outline" size={24} color="#333333" style={{ marginRight: 10 }} />
-          <Text style={styles.pageTitle}>Wallet &amp; Cards</Text>
+          <Ionicons name="wallet-outline" size={24} color={colors.textPrimary} style={{ marginRight: 10 }} />
+          <Text style={[styles.pageTitle, { color: colors.textPrimary }]}>Wallet &amp; Cards</Text>
         </View>
-        <Text style={styles.pageSubtitle}>Manage your balances and NFC payment cards</Text>
+        <Text style={[styles.pageSubtitle, { color: colors.textSecondary }]}>Manage your balances and NFC payment cards</Text>
       </View>
 
       {/* Card 1: Purple Gradient Hero Card */}
-      <LinearGradient colors={['#667eea', '#764ba2']} style={styles.heroCard}>
+      <LinearGradient colors={isDark ? ['#312e81', '#4c1d95'] : ['#667eea', '#764ba2']} style={styles.heroCard}>
         <Text style={styles.heroSub}>Available Linked Wallet Balance</Text>
         <Text style={styles.heroAmount}>{availableBalance.toLocaleString()} RWF</Text>
         <Text style={styles.heroFooter}>Dashboard + Credit Balance</Text>
@@ -432,49 +434,56 @@ export const WalletCardsScreen: React.FC = () => {
       {/* Card 2 & Card 3 Row */}
       <View style={styles.twoCardsRow}>
         {/* Card 2: Dashboard Balance Card */}
-        <View style={styles.subBalanceCard}>
+        <View style={[styles.subBalanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.balanceHeaderRow}>
-            <View style={styles.blueIconBox}>
+            <View style={[styles.blueIconBox, isDark && { backgroundColor: '#1e3a5f' }]}>
               <Ionicons name="wallet-outline" size={18} color="#1890ff" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
-              <Text style={styles.balanceLabel}>Dashboard Balance</Text>
-              <Text style={styles.balanceValue}>{dashboardBalance.toLocaleString()} RWF</Text>
-              <Text style={styles.balanceFoot}>Main wallet</Text>
+              <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>Dashboard Balance</Text>
+              <Text style={[styles.balanceValue, { color: colors.textPrimary }]}>{dashboardBalance.toLocaleString()} RWF</Text>
+              <Text style={[styles.balanceFoot, { color: colors.textMuted }]}>Main wallet</Text>
             </View>
           </View>
 
-          <TouchableOpacity style={styles.blueBtn} onPress={() => setTopUpModalVisible(true)}>
+          <TouchableOpacity style={[styles.blueBtn, isDark && { backgroundColor: '#1d4ed8' }]} onPress={() => setTopUpModalVisible(true)}>
             <Ionicons name="add" size={16} color="#ffffff" style={{ marginRight: 2 }} />
             <Text style={styles.blueBtnText}>Top Up</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.whiteOutlineBtn} onPress={() => setRefundModalVisible(true)}>
-            <Ionicons name="arrow-up" size={14} color={Colors.textPrimary} style={{ marginRight: 2 }} />
-            <Text style={styles.whiteOutlineBtnText}>Request Refund</Text>
+          <TouchableOpacity
+            style={[styles.whiteOutlineBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+            onPress={() => setRefundModalVisible(true)}
+          >
+            <Ionicons name="arrow-up" size={14} color={colors.textPrimary} style={{ marginRight: 2 }} />
+            <Text style={[styles.whiteOutlineBtnText, { color: colors.textPrimary }]}>Request Refund</Text>
           </TouchableOpacity>
         </View>
 
         {/* Card 3: Credit Balance Card */}
-        <View style={styles.subBalanceCard}>
+        <View style={[styles.subBalanceCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.balanceHeaderRow}>
-            <View style={styles.greenIconBox}>
+            <View style={[styles.greenIconBox, isDark && { backgroundColor: colors.primaryLight }]}>
               <Ionicons name="card-outline" size={18} color="#52c41a" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
-              <Text style={styles.balanceLabel}>Credit Balance</Text>
-              <Text style={styles.balanceValue}>{creditBalance.toLocaleString()} RWF</Text>
-              <Text style={styles.balanceFoot}>Credit Balance</Text>
+              <Text style={[styles.balanceLabel, { color: colors.textSecondary }]}>Credit Balance</Text>
+              <Text style={[styles.balanceValue, { color: colors.textPrimary }]}>{creditBalance.toLocaleString()} RWF</Text>
+              <Text style={[styles.balanceFoot, { color: colors.textMuted }]}>Credit Balance</Text>
             </View>
           </View>
 
-          <TouchableOpacity style={styles.blueBtn} onPress={() => setLoanModalVisible(true)}>
+          <TouchableOpacity style={[styles.blueBtn, isDark && { backgroundColor: '#1d4ed8' }]} onPress={() => setLoanModalVisible(true)}>
             <Ionicons name="add" size={16} color="#ffffff" style={{ marginRight: 2 }} />
             <Text style={styles.blueBtnText}>Request Loan</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.redOutlineBtn, activeLoansList.length === 0 && styles.disabledOutlineBtn]}
+            style={[
+              styles.redOutlineBtn,
+              isDark && { backgroundColor: colors.inputBg },
+              activeLoansList.length === 0 && [styles.disabledOutlineBtn, isDark && { borderColor: colors.border, backgroundColor: colors.inputBg }],
+            ]}
             disabled={activeLoansList.length === 0}
             onPress={() => {
               setSelectedLoan(activeLoansList[0] || null);
@@ -493,36 +502,43 @@ export const WalletCardsScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.whiteOutlineBtn} onPress={handleOpenCreditLedger}>
-            <Ionicons name="document-text-outline" size={14} color={Colors.textPrimary} style={{ marginRight: 2 }} />
-            <Text style={styles.whiteOutlineBtnText}>View Details</Text>
+          <TouchableOpacity
+            style={[styles.whiteOutlineBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+            onPress={handleOpenCreditLedger}
+          >
+            <Ionicons name="document-text-outline" size={14} color={colors.textPrimary} style={{ marginRight: 2 }} />
+            <Text style={[styles.whiteOutlineBtnText, { color: colors.textPrimary }]}>View Details</Text>
           </TouchableOpacity>
         </View>
       </View>
 
       {/* USSD Light Blue Banner */}
-      <TouchableOpacity style={styles.ussdCard} activeOpacity={0.8} onPress={handleDialUSSD}>
-        <View style={styles.ussdPhoneIconBox}>
-          <Ionicons name="phone-portrait-outline" size={20} color="#0284c7" />
+      <TouchableOpacity
+        style={[styles.ussdCard, { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}
+        activeOpacity={0.8}
+        onPress={handleDialUSSD}
+      >
+        <View style={[styles.ussdPhoneIconBox, isDark && { backgroundColor: colors.card }]}>
+          <Ionicons name="phone-portrait-outline" size={20} color={isDark ? colors.ussdText : '#0284c7'} />
         </View>
         <View style={{ flex: 1, marginLeft: 10 }}>
-          <Text style={styles.ussdTitle}>Access your wallet via USSD</Text>
-          <Text style={styles.ussdDesc}>
-            Dial <Text style={styles.ussdCode}>*939#</Text> from your registered phone to check balance without internet.
+          <Text style={[styles.ussdTitle, { color: isDark ? '#e0f2fe' : '#0369a1' }]}>Access your wallet via USSD</Text>
+          <Text style={[styles.ussdDesc, { color: isDark ? colors.ussdText : '#0c4a6e' }]}>
+            Dial <Text style={[styles.ussdCode, isDark && { backgroundColor: colors.card, color: '#ffffff' }]}>*939#</Text> from your registered phone to check balance without internet.
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color="#0284c7" />
+        <Ionicons name="chevron-forward" size={18} color={isDark ? colors.ussdText : '#0284c7'} />
       </TouchableOpacity>
 
       {/* 5 Tabs Row (Exact Web Labels & Order) */}
-      <View style={styles.mainContentCard}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabBar}>
+      <View style={[styles.mainContentCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabBar, isDark && { borderBottomColor: colors.border }]}>
           <TouchableOpacity
             style={[styles.tabButton, activeTab === 'tx' && styles.tabButtonActive]}
             onPress={() => handleTabChange('tx')}
           >
-            <Ionicons name="time-outline" size={14} color={activeTab === 'tx' ? '#1677ff' : Colors.textMuted} />
-            <Text style={[styles.tabButtonText, activeTab === 'tx' && styles.tabButtonTextActive]}>
+            <Ionicons name="time-outline" size={14} color={activeTab === 'tx' ? '#1677ff' : colors.textMuted} />
+            <Text style={[styles.tabButtonText, { color: colors.textSecondary }, activeTab === 'tx' && styles.tabButtonTextActive]}>
               Transactions
             </Text>
           </TouchableOpacity>
@@ -531,8 +547,8 @@ export const WalletCardsScreen: React.FC = () => {
             style={[styles.tabButton, activeTab === 'loans' && styles.tabButtonActive]}
             onPress={() => handleTabChange('loans')}
           >
-            <Ionicons name="cash-outline" size={14} color={activeTab === 'loans' ? '#1677ff' : Colors.textMuted} />
-            <Text style={[styles.tabButtonText, activeTab === 'loans' && styles.tabButtonTextActive]}>
+            <Ionicons name="cash-outline" size={14} color={activeTab === 'loans' ? '#1677ff' : colors.textMuted} />
+            <Text style={[styles.tabButtonText, { color: colors.textSecondary }, activeTab === 'loans' && styles.tabButtonTextActive]}>
               Active Loans
             </Text>
           </TouchableOpacity>
@@ -541,8 +557,8 @@ export const WalletCardsScreen: React.FC = () => {
             style={[styles.tabButton, activeTab === 'nfc' && styles.tabButtonActive]}
             onPress={() => handleTabChange('nfc')}
           >
-            <Ionicons name="card-outline" size={14} color={activeTab === 'nfc' ? '#1677ff' : Colors.textMuted} />
-            <Text style={[styles.tabButtonText, activeTab === 'nfc' && styles.tabButtonTextActive]}>
+            <Ionicons name="card-outline" size={14} color={activeTab === 'nfc' ? '#1677ff' : colors.textMuted} />
+            <Text style={[styles.tabButtonText, { color: colors.textSecondary }, activeTab === 'nfc' && styles.tabButtonTextActive]}>
               My NFC Cards ({nfcCards.length}/3)
             </Text>
           </TouchableOpacity>
@@ -551,8 +567,8 @@ export const WalletCardsScreen: React.FC = () => {
             style={[styles.tabButton, activeTab === 'dash_ledger' && styles.tabButtonActive]}
             onPress={() => handleTabChange('dash_ledger')}
           >
-            <Ionicons name="document-text-outline" size={14} color={activeTab === 'dash_ledger' ? '#1677ff' : Colors.textMuted} />
-            <Text style={[styles.tabButtonText, activeTab === 'dash_ledger' && styles.tabButtonTextActive]}>
+            <Ionicons name="document-text-outline" size={14} color={activeTab === 'dash_ledger' ? '#1677ff' : colors.textMuted} />
+            <Text style={[styles.tabButtonText, { color: colors.textSecondary }, activeTab === 'dash_ledger' && styles.tabButtonTextActive]}>
               Dashboard Ledger
             </Text>
           </TouchableOpacity>
@@ -561,8 +577,8 @@ export const WalletCardsScreen: React.FC = () => {
             style={[styles.tabButton, activeTab === 'credit_ledger' && styles.tabButtonActive]}
             onPress={() => handleTabChange('credit_ledger')}
           >
-            <Ionicons name="logo-usd" size={14} color={activeTab === 'credit_ledger' ? '#1677ff' : Colors.textMuted} />
-            <Text style={[styles.tabButtonText, activeTab === 'credit_ledger' && styles.tabButtonTextActive]}>
+            <Ionicons name="logo-usd" size={14} color={activeTab === 'credit_ledger' ? '#1677ff' : colors.textMuted} />
+            <Text style={[styles.tabButtonText, { color: colors.textSecondary }, activeTab === 'credit_ledger' && styles.tabButtonTextActive]}>
               Credit Ledger
             </Text>
           </TouchableOpacity>
@@ -571,15 +587,15 @@ export const WalletCardsScreen: React.FC = () => {
         {/* Tabs 1, 4, 5: Transactions / Dashboard Ledger / Credit Ledger */}
         {(activeTab === 'tx' || activeTab === 'dash_ledger' || activeTab === 'credit_ledger') ? (
           <View style={styles.tableBox}>
-            <View style={styles.tableHeaderRow}>
-              <Text style={[styles.tableColTitle, { width: 72 }]}>Date</Text>
-              <Text style={[styles.tableColTitle, { flex: 1, paddingHorizontal: 4 }]}>Description</Text>
-              <Text style={[styles.tableColTitle, { width: 92, textAlign: 'right' }]}>Amount</Text>
+            <View style={[styles.tableHeaderRow, isDark && { backgroundColor: colors.inputBg, borderBottomColor: colors.border }]}>
+              <Text style={[styles.tableColTitle, { width: 72, color: colors.textSecondary }]}>Date</Text>
+              <Text style={[styles.tableColTitle, { flex: 1, paddingHorizontal: 4, color: colors.textSecondary }]}>Description</Text>
+              <Text style={[styles.tableColTitle, { width: 92, textAlign: 'right', color: colors.textSecondary }]}>Amount</Text>
             </View>
             {loading ? (
               <ActivityIndicator size="small" color={Colors.primary} style={{ marginVertical: 24 }} />
             ) : filteredTransactions.length === 0 ? (
-              <Text style={styles.emptyListText}>No transactions found.</Text>
+              <Text style={[styles.emptyListText, { color: colors.textMuted }]}>No transactions found.</Text>
             ) : (
               <>
                 {pagedTransactions.map((tx, idx) => {
@@ -594,15 +610,15 @@ export const WalletCardsScreen: React.FC = () => {
                   const statusConf = getStatusBadge(tx.status);
 
                   return (
-                    <View key={tx.id || idx} style={styles.tableDataRow}>
-                      <Text style={[styles.tableCellDate, { width: 72 }]}>{dateStr}</Text>
+                    <View key={tx.id || idx} style={[styles.tableDataRow, isDark && { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.tableCellDate, { width: 72, color: colors.textSecondary }]}>{dateStr}</Text>
 
                       <View style={{ flex: 1, paddingHorizontal: 4 }}>
-                        <Text style={styles.tableCellDesc}>{tx.description}</Text>
+                        <Text style={[styles.tableCellDesc, { color: colors.textPrimary }]}>{tx.description}</Text>
                         {tx.merchant_name ? (
-                          <Text style={styles.tableCellSub}>{tx.merchant_name}</Text>
+                          <Text style={[styles.tableCellSub, { color: colors.textSecondary }]}>{tx.merchant_name}</Text>
                         ) : null}
-                        <Text style={styles.tableCellSub}>
+                        <Text style={[styles.tableCellSub, { color: colors.textMuted }]}>
                           {tx.balance_type === 'dashboard' ? 'Dashboard' : 'Credit'}
                         </Text>
                         <View style={styles.badgeRowInline}>
@@ -630,21 +646,21 @@ export const WalletCardsScreen: React.FC = () => {
                 {filteredTransactions.length > PAGE_SIZE ? (
                   <View style={styles.paginationRow}>
                     <TouchableOpacity
-                      style={[styles.pageBtn, currentPage === 1 && styles.pageBtnDisabled]}
+                      style={[styles.pageBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, currentPage === 1 && styles.pageBtnDisabled]}
                       disabled={currentPage === 1}
                       onPress={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     >
-                      <Ionicons name="chevron-back" size={14} color={currentPage === 1 ? '#cbd5e1' : Colors.textPrimary} />
+                      <Ionicons name="chevron-back" size={14} color={currentPage === 1 ? colors.textMuted : colors.textPrimary} />
                     </TouchableOpacity>
-                    <Text style={styles.pageSummaryText}>
+                    <Text style={[styles.pageSummaryText, { color: colors.textSecondary }]}>
                       Page {currentPage} of {totalTxPages}
                     </Text>
                     <TouchableOpacity
-                      style={[styles.pageBtn, currentPage === totalTxPages && styles.pageBtnDisabled]}
+                      style={[styles.pageBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, currentPage === totalTxPages && styles.pageBtnDisabled]}
                       disabled={currentPage === totalTxPages}
                       onPress={() => setCurrentPage((p) => Math.min(totalTxPages, p + 1))}
                     >
-                      <Ionicons name="chevron-forward" size={14} color={currentPage === totalTxPages ? '#cbd5e1' : Colors.textPrimary} />
+                      <Ionicons name="chevron-forward" size={14} color={currentPage === totalTxPages ? colors.textMuted : colors.textPrimary} />
                     </TouchableOpacity>
                   </View>
                 ) : null}
@@ -661,18 +677,18 @@ export const WalletCardsScreen: React.FC = () => {
             ) : activeLoansList.length === 0 ? (
               <View style={{ alignItems: 'center', padding: 20 }}>
                 <Ionicons name="checkmark-circle-outline" size={44} color={Colors.success} />
-                <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary, marginTop: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginTop: 8 }}>
                   No Active Loans
                 </Text>
-                <Text style={{ fontSize: 12, color: Colors.textMuted, textAlign: 'center', marginTop: 4 }}>
+                <Text style={{ fontSize: 12, color: colors.textMuted, textAlign: 'center', marginTop: 4 }}>
                   You have no active or approved loans at the moment.
                 </Text>
               </View>
             ) : (
               activeLoansList.map((loan, idx) => (
-                <View key={loan.id || idx} style={styles.loanCard}>
+                <View key={loan.id || idx} style={[styles.loanCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={styles.loanIdText}>LOAN-{loan.id}</Text>
+                    <Text style={[styles.loanIdText, { color: colors.textPrimary }]}>LOAN-{loan.id}</Text>
                     <View style={styles.activeTag}>
                       <Text style={styles.activeTagText}>{(loan.status || 'ACTIVE').toUpperCase()}</Text>
                     </View>
@@ -680,25 +696,25 @@ export const WalletCardsScreen: React.FC = () => {
 
                   <View style={styles.loanGrid}>
                     <View style={styles.loanGridItem}>
-                      <Text style={styles.loanStatLabel}>Principal</Text>
-                      <Text style={styles.loanStatVal}>{(Number(loan.amount) || 0).toLocaleString()} RWF</Text>
+                      <Text style={[styles.loanStatLabel, { color: colors.textSecondary }]}>Principal</Text>
+                      <Text style={[styles.loanStatVal, { color: colors.textPrimary }]}>{(Number(loan.amount) || 0).toLocaleString()} RWF</Text>
                     </View>
                     <View style={styles.loanGridItem}>
-                      <Text style={styles.loanStatLabel}>Interest (10%)</Text>
-                      <Text style={styles.loanStatVal}>{(Number(loan.interestAmount) || 0).toLocaleString()} RWF</Text>
+                      <Text style={[styles.loanStatLabel, { color: colors.textSecondary }]}>Interest (10%)</Text>
+                      <Text style={[styles.loanStatVal, { color: colors.textPrimary }]}>{(Number(loan.interestAmount) || 0).toLocaleString()} RWF</Text>
                     </View>
                     <View style={styles.loanGridItem}>
-                      <Text style={styles.loanStatLabel}>Total Repayable</Text>
-                      <Text style={styles.loanStatVal}>{(Number(loan.totalRepayable) || 0).toLocaleString()} RWF</Text>
+                      <Text style={[styles.loanStatLabel, { color: colors.textSecondary }]}>Total Repayable</Text>
+                      <Text style={[styles.loanStatVal, { color: colors.textPrimary }]}>{(Number(loan.totalRepayable) || 0).toLocaleString()} RWF</Text>
                     </View>
                     <View style={styles.loanGridItem}>
-                      <Text style={styles.loanStatLabel}>Remaining Balance</Text>
-                      <Text style={[styles.loanStatVal, { color: '#722ed1' }]}>
+                      <Text style={[styles.loanStatLabel, { color: colors.textSecondary }]}>Remaining Balance</Text>
+                      <Text style={[styles.loanStatVal, { color: isDark ? '#c084fc' : '#722ed1' }]}>
                         {(Number(loan.remainingBalance) || 0).toLocaleString()} RWF
                       </Text>
                     </View>
                     <View style={styles.loanGridItem}>
-                      <Text style={styles.loanStatLabel}>Due Date</Text>
+                      <Text style={[styles.loanStatLabel, { color: colors.textSecondary }]}>Due Date</Text>
                       <Text style={[styles.loanStatVal, { color: '#ef4444' }]}>
                         {loan.dueDate ? new Date(loan.dueDate).toLocaleDateString() : '-'}
                       </Text>
@@ -706,7 +722,7 @@ export const WalletCardsScreen: React.FC = () => {
                   </View>
 
                   <TouchableOpacity
-                    style={styles.repayNowBtn}
+                    style={[styles.repayNowBtn, isDark && { backgroundColor: '#1d4ed8' }]}
                     onPress={() => {
                       setSelectedLoan(loan);
                       setRepayAmount('');
@@ -729,7 +745,7 @@ export const WalletCardsScreen: React.FC = () => {
                 const uid = card.uid || card.card_uid || '';
                 const last4 = uid ? uid.slice(-4) : '----';
                 return (
-                  <LinearGradient key={card.id || idx} colors={['#667eea', '#764ba2']} style={styles.nfcCardVisual}>
+                  <LinearGradient key={card.id || idx} colors={isDark ? ['#312e81', '#4c1d95'] : ['#667eea', '#764ba2']} style={styles.nfcCardVisual}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                       <Ionicons name="card-outline" size={28} color="rgba(255,255,255,0.85)" />
                       <View style={styles.primaryTag}>
@@ -775,17 +791,17 @@ export const WalletCardsScreen: React.FC = () => {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Top Up Wallet</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Top Up Wallet</Text>
               <TouchableOpacity onPress={() => setTopUpModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="number-pad"
               value={topUpAmount}
               onChangeText={setTopUpAmount}
@@ -793,29 +809,29 @@ export const WalletCardsScreen: React.FC = () => {
               placeholderTextColor={Colors.textMuted}
             />
 
-            <Text style={styles.inputLabel}>Payment Method:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Payment Method:</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               <TouchableOpacity
-                style={[styles.methodChip, topUpMethod === 'momo' && styles.methodChipActive]}
+                style={[styles.methodChip, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, topUpMethod === 'momo' && styles.methodChipActive]}
                 onPress={() => setTopUpMethod('momo')}
               >
-                <Text style={[styles.methodChipText, topUpMethod === 'momo' && styles.methodChipTextActive]}>
+                <Text style={[styles.methodChipText, { color: colors.textSecondary }, topUpMethod === 'momo' && styles.methodChipTextActive]}>
                   MTN Mobile Money
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.methodChip, topUpMethod === 'airtel' && styles.methodChipActive]}
+                style={[styles.methodChip, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, topUpMethod === 'airtel' && styles.methodChipActive]}
                 onPress={() => setTopUpMethod('airtel')}
               >
-                <Text style={[styles.methodChipText, topUpMethod === 'airtel' && styles.methodChipTextActive]}>
+                <Text style={[styles.methodChipText, { color: colors.textSecondary }, topUpMethod === 'airtel' && styles.methodChipTextActive]}>
                   Airtel Money
                 </Text>
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Mobile Money Phone Number:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Mobile Money Phone Number:</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="phone-pad"
               value={topUpPhone}
               onChangeText={setTopUpPhone}
@@ -824,7 +840,7 @@ export const WalletCardsScreen: React.FC = () => {
             />
 
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#1d4ed8' }, submitting && { opacity: 0.6 }]}
               onPress={handleTopUpSubmit}
               disabled={submitting}
             >
@@ -844,28 +860,28 @@ export const WalletCardsScreen: React.FC = () => {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Request Refund</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Request Refund</Text>
               <TouchableOpacity onPress={() => setRefundModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
               Available Dashboard Balance: {dashboardBalance.toLocaleString()} RWF
             </Text>
-            <Text style={styles.inputLabel}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Minimum 100 RWF"
               placeholderTextColor={Colors.textMuted}
               keyboardType="number-pad"
               value={refundAmount}
               onChangeText={setRefundAmount}
             />
-            <Text style={styles.inputLabel}>Reason:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Reason:</Text>
             <TextInput
-              style={[styles.textInput, { height: 80, textAlignVertical: 'top' }]}
+              style={[styles.textInput, { height: 80, textAlignVertical: 'top', backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Reason for refund"
               placeholderTextColor={Colors.textMuted}
               multiline
@@ -874,7 +890,7 @@ export const WalletCardsScreen: React.FC = () => {
               onChangeText={setRefundReason}
             />
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#1d4ed8' }, submitting && { opacity: 0.6 }]}
               onPress={handleRefundSubmit}
               disabled={submitting}
             >
@@ -894,35 +910,35 @@ export const WalletCardsScreen: React.FC = () => {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Request Loan</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Request Loan</Text>
               <TouchableOpacity onPress={() => setLoanModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, color: Colors.textSecondary, marginBottom: 12 }}>
+            <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
               Available Credit: {availableCredit.toLocaleString()} RWF
             </Text>
-            <Text style={styles.inputLabel}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Minimum 1,000 RWF"
               placeholderTextColor={Colors.textMuted}
               keyboardType="number-pad"
               value={loanAmount}
               onChangeText={setLoanAmount}
             />
-            <Text style={styles.inputLabel}>Purpose:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Purpose:</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Purpose (optional)"
               placeholderTextColor={Colors.textMuted}
               value={loanPurpose}
               onChangeText={setLoanPurpose}
             />
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#1d4ed8' }, submitting && { opacity: 0.6 }]}
               onPress={handleLoanSubmit}
               disabled={submitting}
             >
@@ -950,27 +966,31 @@ export const WalletCardsScreen: React.FC = () => {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Repay Loan</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Repay Loan</Text>
               <TouchableOpacity
                 onPress={() => {
                   setRepayModalVisible(false);
                   setSelectedLoan(null);
                 }}
               >
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 450 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
-              <Text style={styles.inputLabel}>Select Loan to Repay:</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Select Loan to Repay:</Text>
               {activeLoansList.map((loan) => {
                 const isSel = selectedLoan?.id === loan.id;
                 return (
                   <TouchableOpacity
                     key={loan.id}
-                    style={[styles.loanPickerRow, isSel && styles.loanPickerRowActive]}
+                    style={[
+                      styles.loanPickerRow,
+                      isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      isSel && [styles.loanPickerRowActive, isDark && { backgroundColor: colors.ussdBlue, borderColor: '#1677ff' }],
+                    ]}
                     onPress={() => setSelectedLoan(loan)}
                   >
                     <Ionicons
@@ -979,7 +999,7 @@ export const WalletCardsScreen: React.FC = () => {
                       color={isSel ? '#1677ff' : '#94a3b8'}
                       style={{ marginRight: 8 }}
                     />
-                    <Text style={styles.loanPickerText}>
+                    <Text style={[styles.loanPickerText, { color: colors.textPrimary }]}>
                       Loan #{loan.id} - Balance: {(Number(loan.remainingBalance) || 0).toLocaleString()} RWF
                     </Text>
                   </TouchableOpacity>
@@ -987,26 +1007,26 @@ export const WalletCardsScreen: React.FC = () => {
               })}
 
               {selectedLoan ? (
-                <View style={styles.loanInfoAlert}>
-                  <Text style={styles.loanInfoLine}>
+                <View style={[styles.loanInfoAlert, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+                  <Text style={[styles.loanInfoLine, { color: colors.textPrimary }]}>
                     <Text style={{ fontWeight: '700' }}>Outstanding Balance: </Text>
                     {(Number(selectedLoan.remainingBalance) || 0).toLocaleString()} RWF
                   </Text>
-                  <Text style={styles.loanInfoLine}>
+                  <Text style={[styles.loanInfoLine, { color: colors.textPrimary }]}>
                     <Text style={{ fontWeight: '700' }}>Interest Rate: </Text>
                     {selectedLoan.interest_rate || 0}%
                   </Text>
-                  <Text style={styles.loanInfoLine}>
+                  <Text style={[styles.loanInfoLine, { color: colors.textPrimary }]}>
                     <Text style={{ fontWeight: '700' }}>Due Date: </Text>
                     {selectedLoan.dueDate ? new Date(selectedLoan.dueDate).toLocaleDateString() : 'N/A'}
                   </Text>
                   {Array.isArray(selectedLoan.schedule) && selectedLoan.schedule.length > 0 ? (
                     <View style={{ marginTop: 6 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.textPrimary }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.textPrimary }}>
                         Repayment Schedule:
                       </Text>
                       {selectedLoan.schedule.map((s: any, i: number) => (
-                        <Text key={i} style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 2 }}>
+                        <Text key={i} style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
                           • {new Date(s.date).toLocaleDateString()}: {(Number(s.amount) || 0).toLocaleString()} RWF ({s.status})
                         </Text>
                       ))}
@@ -1015,9 +1035,9 @@ export const WalletCardsScreen: React.FC = () => {
                 </View>
               ) : null}
 
-              <Text style={styles.inputLabel}>Repayment Amount (RWF):</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Repayment Amount (RWF):</Text>
               <TextInput
-                style={[styles.textInput, !selectedLoan && { backgroundColor: '#f5f5f5' }]}
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }, !selectedLoan && { opacity: 0.5 }]}
                 placeholder="Enter amount to repay"
                 placeholderTextColor={Colors.textMuted}
                 keyboardType="number-pad"
@@ -1026,7 +1046,7 @@ export const WalletCardsScreen: React.FC = () => {
                 onChangeText={setRepayAmount}
               />
 
-              <Text style={styles.inputLabel}>Payment Source:</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Payment Source:</Text>
               <View style={{ gap: 8, marginBottom: 14 }}>
                 {[
                   { key: 'wallet' as const, label: `Main Wallet (${dashboardBalance.toLocaleString()} RWF)` },
@@ -1035,10 +1055,10 @@ export const WalletCardsScreen: React.FC = () => {
                 ].map((opt) => (
                   <TouchableOpacity
                     key={opt.key}
-                    style={[styles.methodChip, repayMethod === opt.key && styles.methodChipActive]}
+                    style={[styles.methodChip, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, repayMethod === opt.key && styles.methodChipActive]}
                     onPress={() => setRepayMethod(opt.key)}
                   >
-                    <Text style={[styles.methodChipText, repayMethod === opt.key && styles.methodChipTextActive]}>
+                    <Text style={[styles.methodChipText, { color: colors.textSecondary }, repayMethod === opt.key && styles.methodChipTextActive]}>
                       {opt.label}
                     </Text>
                   </TouchableOpacity>
@@ -1046,7 +1066,7 @@ export const WalletCardsScreen: React.FC = () => {
               </View>
 
               <TouchableOpacity
-                style={[styles.submitModalBtn, (!selectedLoan || submitting) && { opacity: 0.6 }]}
+                style={[styles.submitModalBtn, isDark && { backgroundColor: '#1d4ed8' }, (!selectedLoan || submitting) && { opacity: 0.6 }]}
                 onPress={handleRepaySubmit}
                 disabled={!selectedLoan || submitting}
               >
@@ -1069,16 +1089,16 @@ export const WalletCardsScreen: React.FC = () => {
         onRequestClose={() => setCreditDetailsModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '90%', padding: 16 }]}>
+          <View style={[styles.modalCard, { maxHeight: '90%', padding: 16, backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <View>
-                <Text style={styles.modalTitle}>Credit Ledger</Text>
-                <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Credit Ledger</Text>
+                <Text style={{ fontSize: 11, color: colors.textSecondary }}>
                   Manage your loan payments and view payment schedule
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setCreditDetailsModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -1086,11 +1106,11 @@ export const WalletCardsScreen: React.FC = () => {
               <ActivityIndicator size="large" color="#1677ff" style={{ marginVertical: 40 }} />
             ) : !ledgerLoan ? (
               <View style={{ alignItems: 'center', paddingVertical: 28 }}>
-                <Ionicons name="card-outline" size={44} color="#d9d9d9" />
-                <Text style={{ fontSize: 15, fontWeight: '700', color: Colors.textPrimary, marginTop: 10 }}>
+                <Ionicons name="card-outline" size={44} color={colors.textMuted} />
+                <Text style={{ fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: 10 }}>
                   No Active Loan
                 </Text>
-                <Text style={{ fontSize: 12, color: Colors.textMuted, marginTop: 4, marginBottom: 16 }}>
+                <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 4, marginBottom: 16 }}>
                   You don&apos;t have any active loans at the moment.
                 </Text>
                 <TouchableOpacity
@@ -1106,7 +1126,7 @@ export const WalletCardsScreen: React.FC = () => {
             ) : (
               <ScrollView showsVerticalScrollIndicator={false}>
                 {/* Purple Gradient Loan Summary Card */}
-                <LinearGradient colors={['#667eea', '#764ba2']} style={styles.ledgerHeroCard}>
+                <LinearGradient colors={isDark ? ['#312e81', '#4c1d95'] : ['#667eea', '#764ba2']} style={styles.ledgerHeroCard}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <View>
                       <Text style={styles.ledgerHeroLabel}>Loan Number</Text>
@@ -1197,17 +1217,17 @@ export const WalletCardsScreen: React.FC = () => {
                 </LinearGradient>
 
                 {/* Next Payment Due & Remaining Balance Cards */}
-                <View style={styles.ledgerSubCard}>
+                <View style={[styles.ledgerSubCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                    <Ionicons name="time-outline" size={14} color={Colors.textSecondary} style={{ marginRight: 5 }} />
-                    <Text style={{ fontSize: 12, color: Colors.textSecondary }}>Next Payment Due</Text>
+                    <Ionicons name="time-outline" size={14} color={colors.textSecondary} style={{ marginRight: 5 }} />
+                    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Next Payment Due</Text>
                   </View>
                   <Text style={{ fontSize: 20, fontWeight: '800', color: '#ff4d4f', marginBottom: 6 }}>
                     {(Number(ledgerLoan.next_payment_amount) || 0).toLocaleString()} RWF
                   </Text>
-                  <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary }}>
                     Due Date:{' '}
-                    <Text style={{ fontWeight: '700', color: Colors.textPrimary }}>
+                    <Text style={{ fontWeight: '700', color: colors.textPrimary }}>
                       {ledgerLoan.next_payment_date
                         ? new Date(ledgerLoan.next_payment_date).toLocaleDateString('en-US', {
                             month: 'long',
@@ -1217,7 +1237,7 @@ export const WalletCardsScreen: React.FC = () => {
                         : '-'}
                     </Text>
                   </Text>
-                  <Text style={{ fontSize: 11, color: Colors.textSecondary, marginTop: 2 }}>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary, marginTop: 2 }}>
                     Time Remaining:{' '}
                     <Text
                       style={{
@@ -1233,15 +1253,15 @@ export const WalletCardsScreen: React.FC = () => {
                   </Text>
                 </View>
 
-                <View style={[styles.ledgerSubCard, { flexDirection: 'row', justifyContent: 'space-between' }]}>
+                <View style={[styles.ledgerSubCard, { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 11, color: Colors.textSecondary }}>Remaining Balance</Text>
-                    <Text style={{ fontSize: 18, fontWeight: '800', color: '#722ed1', marginTop: 2 }}>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Remaining Balance</Text>
+                    <Text style={{ fontSize: 18, fontWeight: '800', color: isDark ? '#c084fc' : '#722ed1', marginTop: 2 }}>
                       {(Number(ledgerLoan.outstanding_balance) || 0).toLocaleString()} RWF
                     </Text>
                   </View>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                    <Text style={{ fontSize: 11, color: Colors.textSecondary }}>Amount Paid</Text>
+                    <Text style={{ fontSize: 11, color: colors.textSecondary }}>Amount Paid</Text>
                     <Text style={{ fontSize: 18, fontWeight: '800', color: '#52c41a', marginTop: 2 }}>
                       {(Number(ledgerLoan.paid_amount) || 0).toLocaleString()} RWF
                     </Text>
@@ -1249,14 +1269,14 @@ export const WalletCardsScreen: React.FC = () => {
                 </View>
 
                 {/* Make a Payment */}
-                <View style={styles.ledgerSubCard}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary }}>Make a Payment</Text>
-                  <Text style={{ fontSize: 11, color: Colors.textSecondary, marginBottom: 10 }}>
+                <View style={[styles.ledgerSubCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Make a Payment</Text>
+                  <Text style={{ fontSize: 11, color: colors.textSecondary, marginBottom: 10 }}>
                     Choose your preferred payment method
                   </Text>
                   <View style={{ gap: 8 }}>
                     <TouchableOpacity
-                      style={styles.ledgerPayWalletBtn}
+                      style={[styles.ledgerPayWalletBtn, isDark && { backgroundColor: '#1d4ed8' }]}
                       onPress={() => {
                         setLedgerPayMethod('wallet');
                         setLedgerPayAmount(String(ledgerLoan.next_payment_amount || ''));
@@ -1270,15 +1290,15 @@ export const WalletCardsScreen: React.FC = () => {
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.ledgerPayMomoBtn}
+                      style={[styles.ledgerPayMomoBtn, isDark && { backgroundColor: colors.card, borderColor: '#a855f7' }]}
                       onPress={() => {
                         setLedgerPayMethod('mobile_money');
                         setLedgerPayAmount(String(ledgerLoan.next_payment_amount || ''));
                         setLedgerPayModalVisible(true);
                       }}
                     >
-                      <Ionicons name="phone-portrait-outline" size={15} color="#722ed1" style={{ marginRight: 6 }} />
-                      <Text style={{ color: '#722ed1', fontSize: 12, fontWeight: '700' }}>
+                      <Ionicons name="phone-portrait-outline" size={15} color={isDark ? '#c084fc' : '#722ed1'} style={{ marginRight: 6 }} />
+                      <Text style={{ color: isDark ? '#c084fc' : '#722ed1', fontSize: 12, fontWeight: '700' }}>
                         Pay via Mobile Money
                       </Text>
                     </TouchableOpacity>
@@ -1286,25 +1306,25 @@ export const WalletCardsScreen: React.FC = () => {
                 </View>
 
                 {/* Payment Schedule */}
-                <View style={styles.ledgerSubCard}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: Colors.textPrimary, marginBottom: 8 }}>
+                <View style={[styles.ledgerSubCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 }}>
                     Payment Schedule
                   </Text>
-                  <View style={styles.scheduleHeaderRow}>
-                    <Text style={[styles.scheduleTh, { width: 48 }]}>#</Text>
-                    <Text style={[styles.scheduleTh, { flex: 1 }]}>Due Date</Text>
-                    <Text style={[styles.scheduleTh, { width: 76, textAlign: 'right' }]}>Amount</Text>
-                    <Text style={[styles.scheduleTh, { width: 76, textAlign: 'right' }]}>Status</Text>
+                  <View style={[styles.scheduleHeaderRow, isDark && { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+                    <Text style={[styles.scheduleTh, { width: 48, color: colors.textSecondary }]}>#</Text>
+                    <Text style={[styles.scheduleTh, { flex: 1, color: colors.textSecondary }]}>Due Date</Text>
+                    <Text style={[styles.scheduleTh, { width: 76, textAlign: 'right', color: colors.textSecondary }]}>Amount</Text>
+                    <Text style={[styles.scheduleTh, { width: 76, textAlign: 'right', color: colors.textSecondary }]}>Status</Text>
                   </View>
                   {(ledgerLoan.payment_schedule || []).map((item: any, idx: number) => {
                     const st = String(item.status || '').toLowerCase();
                     const sc = getStatusBadge(st);
                     return (
-                      <View key={item.id || idx} style={styles.scheduleRow}>
-                        <Text style={{ width: 48, fontSize: 12, fontWeight: '700', color: Colors.textPrimary }}>
+                      <View key={item.id || idx} style={[styles.scheduleRow, isDark && { borderBottomColor: colors.border }]}>
+                        <Text style={{ width: 48, fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
                           #{item.payment_number}
                         </Text>
-                        <Text style={{ flex: 1, fontSize: 11, color: Colors.textSecondary }}>
+                        <Text style={{ flex: 1, fontSize: 11, color: colors.textSecondary }}>
                           {item.due_date
                             ? new Date(item.due_date).toLocaleDateString('en-US', {
                                 month: 'short',
@@ -1313,7 +1333,7 @@ export const WalletCardsScreen: React.FC = () => {
                               })
                             : '-'}
                         </Text>
-                        <Text style={{ width: 76, textAlign: 'right', fontSize: 11, fontWeight: '700', color: '#722ed1' }}>
+                        <Text style={{ width: 76, textAlign: 'right', fontSize: 11, fontWeight: '700', color: isDark ? '#c084fc' : '#722ed1' }}>
                           {(Number(item.amount) || 0).toLocaleString()} RWF
                         </Text>
                         <View style={{ width: 76, alignItems: 'flex-end' }}>
@@ -1344,19 +1364,19 @@ export const WalletCardsScreen: React.FC = () => {
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
                 {ledgerPayMethod === 'wallet' ? 'Pay from Dashboard Balance' : 'Pay via Mobile Money'}
               </Text>
               <TouchableOpacity onPress={() => setLedgerPayModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Payment Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Payment Amount (RWF):</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="number-pad"
               placeholder="Enter amount"
               placeholderTextColor={Colors.textMuted}
@@ -1366,9 +1386,9 @@ export const WalletCardsScreen: React.FC = () => {
 
             {ledgerPayMethod === 'mobile_money' ? (
               <>
-                <Text style={styles.inputLabel}>Mobile Money Number:</Text>
+                <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Mobile Money Number:</Text>
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                   keyboardType="phone-pad"
                   maxLength={10}
                   placeholder="0781234567"
@@ -1376,21 +1396,21 @@ export const WalletCardsScreen: React.FC = () => {
                   value={ledgerPayPhone}
                   onChangeText={setLedgerPayPhone}
                 />
-                <Text style={styles.inputLabel}>Mobile Money Provider:</Text>
+                <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Mobile Money Provider:</Text>
                 <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
                   <TouchableOpacity
-                    style={[styles.methodChip, ledgerPayProvider === 'mtn' && styles.methodChipActive]}
+                    style={[styles.methodChip, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, ledgerPayProvider === 'mtn' && styles.methodChipActive]}
                     onPress={() => setLedgerPayProvider('mtn')}
                   >
-                    <Text style={[styles.methodChipText, ledgerPayProvider === 'mtn' && styles.methodChipTextActive]}>
+                    <Text style={[styles.methodChipText, { color: colors.textSecondary }, ledgerPayProvider === 'mtn' && styles.methodChipTextActive]}>
                       MTN Mobile Money
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.methodChip, ledgerPayProvider === 'airtel' && styles.methodChipActive]}
+                    style={[styles.methodChip, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, ledgerPayProvider === 'airtel' && styles.methodChipActive]}
                     onPress={() => setLedgerPayProvider('airtel')}
                   >
-                    <Text style={[styles.methodChipText, ledgerPayProvider === 'airtel' && styles.methodChipTextActive]}>
+                    <Text style={[styles.methodChipText, { color: colors.textSecondary }, ledgerPayProvider === 'airtel' && styles.methodChipTextActive]}>
                       Airtel Money
                     </Text>
                   </TouchableOpacity>
@@ -1399,7 +1419,7 @@ export const WalletCardsScreen: React.FC = () => {
             ) : null}
 
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#1d4ed8' }, submitting && { opacity: 0.6 }]}
               onPress={handleSubmitLedgerPayment}
               disabled={submitting}
             >

@@ -12,6 +12,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Colors } from './src/theme/colors';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { CustomHeader } from './src/components/CustomHeader';
 import { SideDrawerMenu, MenuKey } from './src/components/SideDrawerMenu';
 import { profileService } from './src/services/apiServices';
@@ -28,7 +29,8 @@ import { GasMeterRechargeScreen } from './src/screens/6_GasMeterRechargeScreen';
 import { RewardsScreen } from './src/screens/7_RewardsScreen';
 import { ProfileScreen } from './src/screens/8_ProfileScreen';
 
-export default function App() {
+function AppContent() {
+  const { isDark, colors } = useTheme();
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeMenu, setActiveMenu] = useState<MenuKey>('discover-retailers');
@@ -99,9 +101,9 @@ export default function App() {
   // Splash Loading
   if (checkingAuth) {
     return (
-      <View style={styles.loadingContainer}>
-        <StatusBar style="dark" />
-        <ActivityIndicator size="large" color={Colors.primary} />
+      <View style={[styles.loadingContainer, { backgroundColor: colors.surface }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -110,7 +112,7 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <LoginScreen onLoginSuccess={handleLoginSuccess} />
       </SafeAreaProvider>
     );
@@ -165,8 +167,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={styles.rootContainer}>
-        <StatusBar style="dark" />
+      <View style={[styles.rootContainer, { backgroundColor: colors.surface }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
 
         {/* Custom Header with Brand Logo, Hamburger Menu and User Pill */}
         <CustomHeader
@@ -179,10 +181,16 @@ export default function App() {
         />
 
         {/* Active Screen View */}
-        <View style={styles.screenWrapper}>{renderScreen()}</View>
+        <View style={[styles.screenWrapper, { backgroundColor: colors.background }]}>{renderScreen()}</View>
 
         {/* Bottom Quick Navigation Bar */}
-        <SafeAreaView edges={['bottom']} style={styles.bottomNavContainer}>
+        <SafeAreaView
+          edges={['bottom']}
+          style={[
+            styles.bottomNavContainer,
+            { backgroundColor: colors.surface, borderTopColor: colors.border },
+          ]}
+        >
           <TouchableOpacity
             style={styles.navTabItem}
             onPress={() => setActiveMenu('discover-retailers')}
@@ -275,6 +283,14 @@ export default function App() {
         />
       </View>
     </SafeAreaProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
   );
 }
 

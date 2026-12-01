@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
+import { useTheme } from '../theme/ThemeContext';
 
 interface BrandLogoProps {
   size?: 'small' | 'medium' | 'large' | 'header';
@@ -7,6 +8,7 @@ interface BrandLogoProps {
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'medium', showSubtitle = true }) => {
+  const { isDark } = useTheme();
   const isSmall = size === 'small';
   const isLarge = size === 'large';
   const isHeader = size === 'header';
@@ -16,9 +18,18 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'medium', showSubti
 
   return (
     <View style={styles.container}>
-      <View style={[styles.imageWrap, isHeader && styles.imageWrapHeader]}>
+      <View
+        style={[
+          styles.imageWrap,
+          isHeader && styles.imageWrapHeader,
+        ]}
+      >
         <Image
-          source={require('../../assets/logo-big.png')}
+          source={
+            isDark
+              ? require('../../assets/logo-big-black.png')
+              : require('../../assets/logo-big.png')
+          }
           style={[
             { width: logoWidth, height: logoHeight },
             isHeader && styles.logoImageHeader,
@@ -33,6 +44,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({ size = 'medium', showSubti
             isSmall && styles.subtitleSmall,
             isLarge && styles.subtitleLarge,
             isHeader && styles.subtitleHeader,
+            isDark && { color: '#34d399', textShadowColor: 'transparent' },
           ]}
         >
           BIG INNOVATION GROUP LTD

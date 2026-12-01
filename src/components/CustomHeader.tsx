@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 
 interface CustomHeaderProps {
@@ -22,19 +23,29 @@ export const CustomHeader: React.FC<CustomHeaderProps> = ({
   userRole = 'Consumer',
   onOpenProfile,
 }) => {
+  const { isDark, colors } = useTheme();
   const userInitial = (userName || 'C').charAt(0).toUpperCase();
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safeArea}>
-      <View style={styles.container}>
+    <SafeAreaView
+      edges={['top']}
+      style={[
+        styles.safeArea,
+        { backgroundColor: colors.surface, borderBottomColor: colors.border },
+      ]}
+    >
+      <View style={[styles.container, { backgroundColor: colors.surface }]}>
         {/* Left: Hamburger Menu Button */}
         <TouchableOpacity
-          style={styles.menuButton}
+          style={[
+            styles.menuButton,
+            { backgroundColor: isDark ? colors.surfaceElevated : '#f8fafc', borderColor: colors.border },
+          ]}
           onPress={onOpenDrawer}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           activeOpacity={0.7}
         >
-          <Ionicons name="menu-outline" size={24} color="#1e293b" />
+          <Ionicons name="menu-outline" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
 
         {/* Center: Brand Logo (Prominent & Highlighted) */}
@@ -47,7 +58,10 @@ export const CustomHeader: React.FC<CustomHeaderProps> = ({
           {/* Shopping Cart Button */}
           {onOpenCart && (
             <TouchableOpacity
-              style={styles.cartIconButton}
+              style={[
+                styles.cartIconButton,
+                isDark && { backgroundColor: colors.primaryLight, borderColor: colors.primaryDark },
+              ]}
               onPress={onOpenCart}
               activeOpacity={0.8}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}

@@ -21,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { authService } from '../services/apiServices';
 import { setAuthToken } from '../services/apiClient';
 
@@ -33,6 +34,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  const { isDark, colors, toggleTheme } = useTheme();
   // Auth Mode: 'phone' or 'email'
   const [authMethod, setAuthMethod] = useState<'phone' | 'email'>('phone');
 
@@ -477,7 +479,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <LinearGradient colors={['#10b981', '#059669', '#064e3b']} style={styles.gradientContainer}>
+    <LinearGradient
+      colors={isDark ? ['#064e3b', '#0f172a', '#090d16'] : ['#10b981', '#059669', '#064e3b']}
+      style={styles.gradientContainer}
+    >
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAvoidingView
           style={{ flex: 1 }}
@@ -527,6 +532,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             <Animated.View
               style={[
                 styles.cardContainer,
+                isDark && { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
                 {
                   opacity: fadeAnim,
                   transform: [{ translateY: slideAnim }],
@@ -537,6 +543,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               <Animated.View
                 style={[
                   styles.brandSection,
+                  isDark && { backgroundColor: colors.card },
                   {
                     transform: [
                       { scale: logoScaleAnim },
@@ -547,32 +554,49 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               >
                 <View style={styles.logoFrame}>
                   <Image
-                    source={require('../../assets/logo-big.png')}
+                    source={
+                      isDark
+                        ? require('../../assets/logo-big-black.png')
+                        : require('../../assets/logo-big.png')
+                    }
                     style={styles.logoImage}
                     resizeMode="contain"
                   />
                 </View>
-                <Text style={styles.brandTitle}>BIG INNOVATION GROUP LTD</Text>
+                <Text style={[styles.brandTitle, isDark && { color: '#34d399' }]}>
+                  BIG INNOVATION GROUP LTD
+                </Text>
                 
               </Animated.View>
 
               {/* Consumer Banner Pill */}
-              <View style={styles.consumerHero}>
+              <View
+                style={[
+                  styles.consumerHero,
+                  isDark && { backgroundColor: colors.primaryLight, borderColor: colors.primaryDark },
+                ]}
+              >
                 <View style={styles.heroBadge}>
                   <Ionicons name="cart" size={13} color="#ffffff" style={{ marginRight: 5 }} />
                   <Text style={styles.heroBadgeText}>Consumer Store</Text>
                 </View>
-                <Text style={styles.heroSubText}>
+                <Text style={[styles.heroSubText, isDark && { color: '#a7f3d0' }]}>
                   Shop amazing products from local retailers
                 </Text>
               </View>
 
               {/* Segmented Auth Selector Pill with Smooth Sliding Indicator */}
-              <View style={styles.segmentedControl}>
+              <View
+                style={[
+                  styles.segmentedControl,
+                  isDark && { backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border },
+                ]}
+              >
                 {/* Active Sliding Pill */}
                 <Animated.View
                   style={[
                     styles.slidingPill,
+                    isDark && { backgroundColor: colors.card },
                     {
                       width: TAB_WIDTH,
                       transform: [{ translateX: tabSlideAnim }],
@@ -588,10 +612,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   <Ionicons
                     name="phone-portrait-outline"
                     size={15}
-                    color={authMethod === 'phone' ? '#059669' : '#64748b'}
+                    color={authMethod === 'phone' ? '#059669' : colors.textSecondary}
                     style={{ marginRight: 5 }}
                   />
-                  <Text style={[styles.segmentLabel, authMethod === 'phone' && styles.segmentLabelActive]}>
+                  <Text style={[styles.segmentLabel, { color: colors.textSecondary }, authMethod === 'phone' && styles.segmentLabelActive]}>
                     Phone & PIN
                   </Text>
                 </TouchableOpacity>
@@ -604,10 +628,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   <Ionicons
                     name="mail-outline"
                     size={15}
-                    color={authMethod === 'email' ? '#059669' : '#64748b'}
+                    color={authMethod === 'email' ? '#059669' : colors.textSecondary}
                     style={{ marginRight: 5 }}
                   />
-                  <Text style={[styles.segmentLabel, authMethod === 'email' && styles.segmentLabelActive]}>
+                  <Text style={[styles.segmentLabel, { color: colors.textSecondary }, authMethod === 'email' && styles.segmentLabelActive]}>
                     Email & Password
                   </Text>
                 </TouchableOpacity>
@@ -618,8 +642,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {authMethod === 'phone' ? (
                   <>
                     {/* Phone Input */}
-                    <Text style={styles.inputTitle}>Phone Number</Text>
-                    <View style={styles.inputBox}>
+                    <Text style={[styles.inputTitle, { color: colors.textPrimary }]}>Phone Number</Text>
+                    <View
+                      style={[
+                        styles.inputBox,
+                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      ]}
+                    >
                       <Ionicons
                         name="call-outline"
                         size={18}
@@ -627,7 +656,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={styles.leadingIcon}
                       />
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="250788xxxxxx"
                         placeholderTextColor="#94a3b8"
                         keyboardType="phone-pad"
@@ -638,8 +667,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     </View>
 
                     {/* PIN Code Input */}
-                    <Text style={styles.inputTitle}>PIN Code (4-6 Digits)</Text>
-                    <View style={styles.inputBox}>
+                    <Text style={[styles.inputTitle, { color: colors.textPrimary }]}>PIN Code (4-6 Digits)</Text>
+                    <View
+                      style={[
+                        styles.inputBox,
+                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      ]}
+                    >
                       <Ionicons
                         name="lock-closed-outline"
                         size={18}
@@ -647,7 +681,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={styles.leadingIcon}
                       />
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="Enter your PIN"
                         placeholderTextColor="#94a3b8"
                         secureTextEntry={!showPassword}
@@ -673,8 +707,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 ) : (
                   <>
                     {/* Email Input */}
-                    <Text style={styles.inputTitle}>Email Address</Text>
-                    <View style={styles.inputBox}>
+                    <Text style={[styles.inputTitle, { color: colors.textPrimary }]}>Email Address</Text>
+                    <View
+                      style={[
+                        styles.inputBox,
+                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      ]}
+                    >
                       <Ionicons
                         name="mail-outline"
                         size={18}
@@ -682,7 +721,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={styles.leadingIcon}
                       />
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="yourname@example.com"
                         placeholderTextColor="#94a3b8"
                         keyboardType="email-address"
@@ -694,8 +733,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     </View>
 
                     {/* Password Input */}
-                    <Text style={styles.inputTitle}>Password</Text>
-                    <View style={styles.inputBox}>
+                    <Text style={[styles.inputTitle, { color: colors.textPrimary }]}>Password</Text>
+                    <View
+                      style={[
+                        styles.inputBox,
+                        { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      ]}
+                    >
                       <Ionicons
                         name="lock-closed-outline"
                         size={18}
@@ -703,7 +747,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={styles.leadingIcon}
                       />
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="Enter your password"
                         placeholderTextColor="#94a3b8"
                         secureTextEntry={!showPassword}
@@ -738,7 +782,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       size={18}
                       color={rememberMe ? '#059669' : '#94a3b8'}
                     />
-                    <Text style={styles.rememberLabel}>Remember me</Text>
+                    <Text style={[styles.rememberLabel, { color: colors.textSecondary }]}>Remember me</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity onPress={() => setForgotModalVisible(true)}>
@@ -749,7 +793,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {/* Primary Action Button with Tactile Press Animation and Beckoning Arrow */}
                 <Animated.View style={{ transform: [{ scale: btnScaleAnim }] }}>
                   <TouchableOpacity
-                    style={[styles.primaryActionBtn, loading && { opacity: 0.7 }]}
+                    style={[styles.primaryActionBtn, isDark && { backgroundColor: '#047857' }, loading && { opacity: 0.7 }]}
                     onPress={handleLogin}
                     onPressIn={handleBtnPressIn}
                     onPressOut={handleBtnPressOut}
@@ -785,6 +829,34 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               </Animated.View>
             </Animated.View>
 
+            {/* Centered Theme Switcher Pill below Card */}
+            <View style={{ alignItems: 'center', marginTop: 14 }}>
+              <TouchableOpacity
+                onPress={toggleTheme}
+                activeOpacity={0.8}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 14,
+                  paddingVertical: 7,
+                  borderRadius: 20,
+                  backgroundColor: isDark ? 'rgba(30, 41, 59, 0.9)' : 'rgba(255, 255, 255, 0.2)',
+                  borderWidth: 1,
+                  borderColor: isDark ? colors.border : 'rgba(255, 255, 255, 0.35)',
+                }}
+              >
+                <Ionicons
+                  name={isDark ? 'moon' : 'sunny-outline'}
+                  size={14}
+                  color={isDark ? '#fbbf24' : '#ffffff'}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#ffffff' }}>
+                  {isDark ? 'Dark Theme: ON' : 'Dark Theme: OFF'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             {/* Copyright Note */}
             <Text style={styles.bottomCopyright}>
               © {new Date().getFullYear()} Big Innovation Group Ltd. All rights reserved.
@@ -800,17 +872,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             style={styles.sheetOverlay}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={styles.sheetContainer}>
+            <View style={[styles.sheetContainer, { backgroundColor: colors.card }]}>
               <View style={styles.sheetHeader}>
                 <View>
-                  <Text style={styles.sheetTitle}>Create Consumer Account</Text>
-                  <Text style={styles.sheetSub}>Join BIG Innovation Group Consumer Network</Text>
+                  <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Create Consumer Account</Text>
+                  <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Join BIG Innovation Group Consumer Network</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setRegisterModalVisible(false)}
-                  style={styles.sheetCloseBtn}
+                  style={[styles.sheetCloseBtn, isDark && { backgroundColor: colors.inputBg }]}
                 >
-                  <Ionicons name="close" size={20} color="#64748b" />
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
@@ -823,9 +895,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {/* Name Row */}
                 <View style={styles.twoColsRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>First Name *</Text>
+                    <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>First Name *</Text>
                     <TextInput
-                      style={styles.modalInput}
+                      style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                       placeholder="e.g. Jean"
                       placeholderTextColor="#94a3b8"
                       value={regFirstName}
@@ -833,9 +905,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>Last Name *</Text>
+                    <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Last Name *</Text>
                     <TextInput
-                      style={styles.modalInput}
+                      style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                       placeholder="e.g. Paul"
                       placeholderTextColor="#94a3b8"
                       value={regLastName}
@@ -845,9 +917,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </View>
 
                 {/* Phone Number */}
-                <Text style={styles.modalLabel}>Phone Number *</Text>
+                <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Phone Number *</Text>
                 <TextInput
-                  style={styles.modalInput}
+                  style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                   placeholder="250788xxxxxx"
                   placeholderTextColor="#94a3b8"
                   keyboardType="phone-pad"
@@ -856,9 +928,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 />
 
                 {/* Email Address */}
-                <Text style={styles.modalLabel}>Email Address *</Text>
+                <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Email Address *</Text>
                 <TextInput
-                  style={styles.modalInput}
+                  style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                   placeholder="yourname@example.com"
                   placeholderTextColor="#94a3b8"
                   keyboardType="email-address"
@@ -868,10 +940,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 />
 
                 {/* Password */}
-                <Text style={styles.modalLabel}>Password (Min 6 chars) *</Text>
-                <View style={styles.modalInputWithEye}>
+                <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Password (Min 6 chars) *</Text>
+                <View style={[styles.modalInputWithEye, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <TextInput
-                    style={styles.modalFlexInput}
+                    style={[styles.modalFlexInput, isDark && { color: colors.textPrimary }]}
                     placeholder="Enter account password"
                     placeholderTextColor="#94a3b8"
                     secureTextEntry={!showRegPassword}
@@ -890,9 +962,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 {/* PIN Code Row */}
                 <View style={styles.twoColsRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>PIN Code (4-6 Digits) *</Text>
+                    <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>PIN Code (4-6 Digits) *</Text>
                     <TextInput
-                      style={styles.modalInput}
+                      style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                       placeholder="e.g. 1234"
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
@@ -903,9 +975,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.modalLabel}>Confirm PIN *</Text>
+                    <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Confirm PIN *</Text>
                     <TextInput
-                      style={styles.modalInput}
+                      style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                       placeholder="Re-enter PIN"
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
@@ -918,7 +990,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.modalActionBtn, regLoading && { opacity: 0.7 }]}
+                  style={[styles.modalActionBtn, isDark && { backgroundColor: '#047857' }, regLoading && { opacity: 0.7 }]}
                   onPress={handleRegisterSubmit}
                   disabled={regLoading}
                 >
@@ -941,56 +1013,56 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             style={styles.sheetOverlay}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View style={[styles.sheetContainer, { maxHeight: '70%' }]}>
+            <View style={[styles.sheetContainer, { maxHeight: '70%', backgroundColor: colors.card }]}>
               <View style={styles.sheetHeader}>
                 <View>
-                  <Text style={styles.sheetTitle}>Forgot Password?</Text>
-                  <Text style={styles.sheetSub}>Receive a temporary reset password</Text>
+                  <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Forgot Password?</Text>
+                  <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Receive a temporary reset password</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setForgotModalVisible(false)}
-                  style={styles.sheetCloseBtn}
+                  style={[styles.sheetCloseBtn, isDark && { backgroundColor: colors.inputBg }]}
                 >
-                  <Ionicons name="close" size={20} color="#64748b" />
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalDesc}>
+              <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
                 Choose how you want to reset your credentials and enter your details to receive temporary access.
               </Text>
 
               {/* Reset Option Choice Tabs */}
-              <View style={styles.forgotTabsRow}>
+              <View style={[styles.forgotTabsRow, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <TouchableOpacity
-                  style={[styles.forgotTab, forgotMethod === 'email' && styles.forgotTabActive]}
+                  style={[styles.forgotTab, forgotMethod === 'email' && [styles.forgotTabActive, isDark && { backgroundColor: colors.card }]]}
                   onPress={() => {
                     setForgotMethod('email');
                     setForgotInput('');
                   }}
                 >
-                  <Text style={[styles.forgotTabText, forgotMethod === 'email' && styles.forgotTabTextActive]}>
+                  <Text style={[styles.forgotTabText, { color: colors.textSecondary }, forgotMethod === 'email' && styles.forgotTabTextActive]}>
                     Email Address
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.forgotTab, forgotMethod === 'phone' && styles.forgotTabActive]}
+                  style={[styles.forgotTab, forgotMethod === 'phone' && [styles.forgotTabActive, isDark && { backgroundColor: colors.card }]]}
                   onPress={() => {
                     setForgotMethod('phone');
                     setForgotInput('');
                   }}
                 >
-                  <Text style={[styles.forgotTabText, forgotMethod === 'phone' && styles.forgotTabTextActive]}>
+                  <Text style={[styles.forgotTabText, { color: colors.textSecondary }, forgotMethod === 'phone' && styles.forgotTabTextActive]}>
                     Phone Number
                   </Text>
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalLabel}>
+              <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>
                 {forgotMethod === 'email' ? 'Registered Email Address' : 'Registered Phone Number'}
               </Text>
               <TextInput
-                style={styles.modalInput}
+                style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                 placeholder={forgotMethod === 'email' ? 'yourname@example.com' : '250788xxxxxx'}
                 placeholderTextColor="#94a3b8"
                 keyboardType={forgotMethod === 'email' ? 'email-address' : 'phone-pad'}
@@ -1000,7 +1072,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               />
 
               <TouchableOpacity
-                style={[styles.modalActionBtn, forgotLoading && { opacity: 0.7 }]}
+                style={[styles.modalActionBtn, isDark && { backgroundColor: '#047857' }, forgotLoading && { opacity: 0.7 }]}
                 onPress={handleForgotSubmit}
                 disabled={forgotLoading}
               >

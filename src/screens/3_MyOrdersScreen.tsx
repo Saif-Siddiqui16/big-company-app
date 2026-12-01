@@ -16,6 +16,7 @@ import {
 import * as Print from 'expo-print';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { ordersService } from '../services/apiServices';
 
 const PAGE_SIZE = 10;
@@ -99,6 +100,7 @@ const getStatusBadgeStyle = (status?: string) => {
 };
 
 export const MyOrdersScreen: React.FC = () => {
+  const { isDark, colors } = useTheme();
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed' | 'credit'>('all');
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -385,27 +387,31 @@ export const MyOrdersScreen: React.FC = () => {
   const paginatedOrders = filteredOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header Banner */}
-        <View style={styles.headerBanner}>
+        <View style={[styles.headerBanner, isDark && { backgroundColor: '#064e3b' }]}>
           <View>
             <Text style={styles.bannerTitle}>My Orders</Text>
             <Text style={styles.bannerSubtitle}>Track and manage your orders</Text>
           </View>
-          <TouchableOpacity style={styles.refreshBtn} onPress={fetchOrders} activeOpacity={0.7}>
-            <Ionicons name="refresh" size={14} color={Colors.textPrimary} style={{ marginRight: 4 }} />
-            <Text style={styles.refreshBtnText}>Refresh</Text>
+          <TouchableOpacity
+            style={[styles.refreshBtn, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={fetchOrders}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="refresh" size={14} color={colors.textPrimary} style={{ marginRight: 4 }} />
+            <Text style={[styles.refreshBtnText, { color: colors.textPrimary }]}>Refresh</Text>
           </TouchableOpacity>
         </View>
 
         {/* Filter Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.tabsRow, isDark && { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'all' && styles.tabItemActive]}
             onPress={() => handleTabChange('all')}
           >
-            <Text style={[styles.tabText, activeTab === 'all' && styles.tabTextActive]}>
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'all' && styles.tabTextActive]}>
               All Orders ({allCount})
             </Text>
           </TouchableOpacity>
@@ -414,7 +420,7 @@ export const MyOrdersScreen: React.FC = () => {
             style={[styles.tabItem, activeTab === 'active' && styles.tabItemActive]}
             onPress={() => handleTabChange('active')}
           >
-            <Text style={[styles.tabText, activeTab === 'active' && styles.tabTextActive]}>
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'active' && styles.tabTextActive]}>
               Active ({activeCount})
             </Text>
           </TouchableOpacity>
@@ -423,7 +429,7 @@ export const MyOrdersScreen: React.FC = () => {
             style={[styles.tabItem, activeTab === 'completed' && styles.tabItemActive]}
             onPress={() => handleTabChange('completed')}
           >
-            <Text style={[styles.tabText, activeTab === 'completed' && styles.tabTextActive]}>
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'completed' && styles.tabTextActive]}>
               Completed ({completedCount})
             </Text>
           </TouchableOpacity>
@@ -432,7 +438,7 @@ export const MyOrdersScreen: React.FC = () => {
             style={[styles.tabItem, activeTab === 'credit' && styles.tabItemActive]}
             onPress={() => handleTabChange('credit')}
           >
-            <Text style={[styles.tabText, activeTab === 'credit' && styles.tabTextActive]}>
+            <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'credit' && styles.tabTextActive]}>
               Credit Orders ({creditCount})
             </Text>
           </TouchableOpacity>
@@ -443,9 +449,9 @@ export const MyOrdersScreen: React.FC = () => {
           {loading && orders.length === 0 ? (
             <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: 30 }} />
           ) : filteredOrders.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons name="cart-outline" size={48} color="#cbd5e1" />
-              <Text style={styles.emptyText}>No orders found in this section</Text>
+            <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Ionicons name="cart-outline" size={48} color={colors.textMuted} />
+              <Text style={[styles.emptyText, { color: colors.textSecondary }]}>No orders found in this section</Text>
             </View>
           ) : (
             <>
@@ -466,27 +472,27 @@ export const MyOrdersScreen: React.FC = () => {
                 const showCancellationBanner = isCancelledOrRejected && cancellationReasonText.length > 0;
 
                 return (
-                  <View key={`${order.id}-${index}`} style={styles.orderCard}>
+                  <View key={`${order.id}-${index}`} style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                     {/* Top Row: Order Details */}
                     <View style={styles.orderTopRow}>
                       {/* Col 1: Order Number & Date */}
                       <View style={styles.orderNumberCol}>
-                        <Text style={styles.orderLabel}>Order</Text>
-                        <Text style={styles.orderNumber} numberOfLines={1}>
+                        <Text style={[styles.orderLabel, { color: colors.textMuted }]}>Order</Text>
+                        <Text style={[styles.orderNumber, { color: colors.textPrimary }]} numberOfLines={1}>
                           {order.order_number || `ORD-${order.id}`}
                         </Text>
-                        <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
+                        <Text style={[styles.orderDate, { color: colors.textSecondary }]}>{formatDate(order.created_at)}</Text>
                       </View>
 
                       {/* Col 2: Retailer */}
                       <View style={styles.retailerCol}>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                           <Ionicons name="storefront" size={13} color="#722ed1" style={{ marginRight: 4 }} />
-                          <Text style={styles.orderStoreName} numberOfLines={1}>
+                          <Text style={[styles.orderStoreName, { color: colors.textPrimary }]} numberOfLines={1}>
                             {order.retailer?.name || order.retailer?.shopName || 'Store'}
                           </Text>
                         </View>
-                        <Text style={styles.orderItemCount}>{itemCount} item(s)</Text>
+                        <Text style={[styles.orderItemCount, { color: colors.textSecondary }]}>{itemCount} item(s)</Text>
                       </View>
 
                       {/* Col 3: Status & Payment Badges */}
@@ -497,15 +503,15 @@ export const MyOrdersScreen: React.FC = () => {
                           </Text>
                         </View>
                         {Boolean(order.payment_method) ? (
-                          <View style={styles.paymentBadge}>
-                            <Text style={styles.paymentBadgeText}>{String(order.payment_method)}</Text>
+                          <View style={[styles.paymentBadge, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                            <Text style={[styles.paymentBadgeText, isDark && { color: colors.textSecondary }]}>{String(order.payment_method)}</Text>
                           </View>
                         ) : null}
                       </View>
 
                       {/* Col 4: Total & Action Links (View + Cancel) */}
                       <View style={styles.orderPriceCol}>
-                        <Text style={styles.orderTotalText}>{formatPrice(order.total || order.totalAmount || 0)}</Text>
+                        <Text style={[styles.orderTotalText, { color: colors.textPrimary }]}>{formatPrice(order.total || order.totalAmount || 0)}</Text>
                         <View style={styles.actionLinksRow}>
                           <TouchableOpacity
                             style={styles.viewLinkRow}
@@ -546,41 +552,41 @@ export const MyOrdersScreen: React.FC = () => {
 
                     {/* Progress Step for Active Orders (Hide if cancelled or delivered) */}
                     {!isCancelledOrRejected && statusStr !== 'delivered' ? (
-                      <View style={styles.timelineContainer}>
-                        <View style={styles.timelineTrack} />
+                      <View style={[styles.timelineContainer, isDark && { borderTopColor: colors.border }]}>
+                        <View style={[styles.timelineTrack, isDark && { backgroundColor: colors.border }]} />
 
                         <View style={styles.timelineNodeItem}>
-                          <View style={[styles.timelineCircle, stepNum >= 1 && styles.timelineCircleActive]}>
+                          <View style={[styles.timelineCircle, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, stepNum >= 1 && styles.timelineCircleActive]}>
                             <Ionicons name="time-outline" size={11} color={stepNum >= 1 ? '#ffffff' : '#94a3b8'} />
                           </View>
-                          <Text style={[styles.timelineNodeLabel, stepNum >= 1 && styles.timelineNodeLabelActive]}>
+                          <Text style={[styles.timelineNodeLabel, { color: colors.textMuted }, stepNum >= 1 && styles.timelineNodeLabelActive]}>
                             Pending
                           </Text>
                         </View>
 
                         <View style={styles.timelineNodeItem}>
-                          <View style={[styles.timelineCircle, stepNum >= 2 && styles.timelineCircleActive]}>
+                          <View style={[styles.timelineCircle, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, stepNum >= 2 && styles.timelineCircleActive]}>
                             <Ionicons name="checkmark" size={11} color={stepNum >= 2 ? '#ffffff' : '#94a3b8'} />
                           </View>
-                          <Text style={[styles.timelineNodeLabel, stepNum >= 2 && styles.timelineNodeLabelActive]}>
+                          <Text style={[styles.timelineNodeLabel, { color: colors.textMuted }, stepNum >= 2 && styles.timelineNodeLabelActive]}>
                             Proceed
                           </Text>
                         </View>
 
                         <View style={styles.timelineNodeItem}>
-                          <View style={[styles.timelineCircle, stepNum >= 3 && styles.timelineCircleActive]}>
+                          <View style={[styles.timelineCircle, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, stepNum >= 3 && styles.timelineCircleActive]}>
                             <Ionicons name="car-outline" size={11} color={stepNum >= 3 ? '#ffffff' : '#94a3b8'} />
                           </View>
-                          <Text style={[styles.timelineNodeLabel, stepNum >= 3 && styles.timelineNodeLabelActive]}>
+                          <Text style={[styles.timelineNodeLabel, { color: colors.textMuted }, stepNum >= 3 && styles.timelineNodeLabelActive]}>
                             Shipped
                           </Text>
                         </View>
 
                         <View style={styles.timelineNodeItem}>
-                          <View style={[styles.timelineCircle, stepNum >= 4 && styles.timelineCircleActive]}>
+                          <View style={[styles.timelineCircle, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, stepNum >= 4 && styles.timelineCircleActive]}>
                             <Ionicons name="checkmark-done" size={11} color={stepNum >= 4 ? '#ffffff' : '#94a3b8'} />
                           </View>
-                          <Text style={[styles.timelineNodeLabel, stepNum >= 4 && styles.timelineNodeLabelActive]}>
+                          <Text style={[styles.timelineNodeLabel, { color: colors.textMuted }, stepNum >= 4 && styles.timelineNodeLabelActive]}>
                             Delivered
                           </Text>
                         </View>
@@ -592,15 +598,15 @@ export const MyOrdersScreen: React.FC = () => {
 
               {/* Pagination Bar Matching Web */}
               {filteredOrders.length > PAGE_SIZE ? (
-                <View style={styles.paginationCard}>
-                  <Text style={styles.paginationSummary}>
+                <View style={[styles.paginationCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={[styles.paginationSummary, { color: colors.textSecondary }]}>
                     Showing {((currentPage - 1) * PAGE_SIZE + 1).toString()} - {Math.min(currentPage * PAGE_SIZE, filteredOrders.length).toString()} of {filteredOrders.length.toString()} orders
                   </Text>
 
                   <View style={styles.paginationRow}>
                     {/* Previous Button */}
                     <TouchableOpacity
-                      style={[styles.pageNavBtn, currentPage === 1 && styles.pageNavBtnDisabled]}
+                      style={[styles.pageNavBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, currentPage === 1 && styles.pageNavBtnDisabled]}
                       onPress={() => {
                         if (currentPage > 1) {
                           setCurrentPage(currentPage - 1);
@@ -610,7 +616,7 @@ export const MyOrdersScreen: React.FC = () => {
                       disabled={currentPage === 1}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="chevron-back" size={16} color={currentPage === 1 ? '#cbd5e1' : '#1e293b'} />
+                      <Ionicons name="chevron-back" size={16} color={currentPage === 1 ? colors.textMuted : colors.textPrimary} />
                     </TouchableOpacity>
 
                     {/* Page Numbers */}
@@ -618,7 +624,7 @@ export const MyOrdersScreen: React.FC = () => {
                       if (p === '...') {
                         return (
                           <View key={`ellipsis-${idx}`} style={styles.ellipsisWrap}>
-                            <Text style={styles.ellipsisText}>•••</Text>
+                            <Text style={[styles.ellipsisText, { color: colors.textMuted }]}>•••</Text>
                           </View>
                         );
                       }
@@ -627,14 +633,18 @@ export const MyOrdersScreen: React.FC = () => {
                       return (
                         <TouchableOpacity
                           key={`page-${pageNum}`}
-                          style={[styles.pageNumberBtn, isActive && styles.pageNumberBtnActive]}
+                          style={[
+                            styles.pageNumberBtn,
+                            isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                            isActive && styles.pageNumberBtnActive,
+                          ]}
                           onPress={() => {
                             setCurrentPage(pageNum);
                             scrollRef.current?.scrollTo({ y: 0, animated: true });
                           }}
                           activeOpacity={0.7}
                         >
-                          <Text style={[styles.pageNumberText, isActive && styles.pageNumberTextActive]}>
+                          <Text style={[styles.pageNumberText, { color: colors.textPrimary }, isActive && styles.pageNumberTextActive]}>
                             {pageNum}
                           </Text>
                         </TouchableOpacity>
@@ -643,7 +653,7 @@ export const MyOrdersScreen: React.FC = () => {
 
                     {/* Next Button */}
                     <TouchableOpacity
-                      style={[styles.pageNavBtn, currentPage === totalPages && styles.pageNavBtnDisabled]}
+                      style={[styles.pageNavBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, currentPage === totalPages && styles.pageNavBtnDisabled]}
                       onPress={() => {
                         if (currentPage < totalPages) {
                           setCurrentPage(currentPage + 1);
@@ -653,7 +663,7 @@ export const MyOrdersScreen: React.FC = () => {
                       disabled={currentPage === totalPages}
                       activeOpacity={0.7}
                     >
-                      <Ionicons name="chevron-forward" size={16} color={currentPage === totalPages ? '#cbd5e1' : '#1e293b'} />
+                      <Ionicons name="chevron-forward" size={16} color={currentPage === totalPages ? colors.textMuted : colors.textPrimary} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -666,17 +676,17 @@ export const MyOrdersScreen: React.FC = () => {
       {/* FULL ORDER DETAILS MODAL (Matching Web Completely) */}
       <Modal visible={detailsModalVisible} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.detailsModalCard}>
+          <View style={[styles.detailsModalCard, { backgroundColor: colors.card }]}>
             {/* Modal Header */}
-            <View style={styles.modalHeaderRow}>
+            <View style={[styles.modalHeaderRow, isDark && { borderBottomColor: colors.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                 <Ionicons name="bag-handle" size={20} color={Colors.primary} style={{ marginRight: 8 }} />
-                <Text style={styles.modalOrderNumber} numberOfLines={1}>
+                <Text style={[styles.modalOrderNumber, { color: colors.textPrimary }]} numberOfLines={1}>
                   Order Details - {selectedOrder?.order_number || `ORD-${selectedOrder?.id}`}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setDetailsModalVisible(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -684,9 +694,9 @@ export const MyOrdersScreen: React.FC = () => {
               {selectedOrder ? (
                 <>
                   {/* Status & Payment Top Card */}
-                  <View style={styles.statusPaymentCard}>
+                  <View style={[styles.statusPaymentCard, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.sectionLabelSmall}>Order Status</Text>
+                      <Text style={[styles.sectionLabelSmall, { color: colors.textMuted }]}>Order Status</Text>
                       <View
                         style={[
                           styles.statusBadgeLarge,
@@ -707,12 +717,12 @@ export const MyOrdersScreen: React.FC = () => {
                       </View>
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.sectionLabelSmall}>Payment Method</Text>
-                      <Text style={styles.paymentMethodValue}>
+                      <Text style={[styles.sectionLabelSmall, { color: colors.textMuted }]}>Payment Method</Text>
+                      <Text style={[styles.paymentMethodValue, { color: colors.textPrimary }]}>
                         {selectedOrder.payment_method || 'N/A'}
                       </Text>
                       {Boolean(selectedOrder.meter_id && selectedOrder.meter_id !== 'N/A') ? (
-                        <Text style={styles.meterText}>Meter: {selectedOrder.meter_id}</Text>
+                        <Text style={[styles.meterText, { color: colors.textSecondary }]}>Meter: {selectedOrder.meter_id}</Text>
                       ) : null}
                     </View>
                   </View>
@@ -734,15 +744,15 @@ export const MyOrdersScreen: React.FC = () => {
                     ) : null}
 
                   {/* Order Timeline (Matching Web) */}
-                  <View style={styles.detailSectionCard}>
-                    <Text style={styles.detailCardTitle}>Order Timeline</Text>
+                  <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                    <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>Order Timeline</Text>
                     <View style={styles.timelineList}>
                       {/* Node 1: Placed */}
                       <View style={styles.timelineItemRow}>
                         <View style={[styles.timelineDot, { backgroundColor: '#10b981' }]} />
                         <View style={styles.timelineItemContent}>
-                          <Text style={styles.timelineItemTitle}>Order Placed</Text>
-                          <Text style={styles.timelineItemDate}>{formatDate(selectedOrder.created_at)}</Text>
+                          <Text style={[styles.timelineItemTitle, { color: colors.textPrimary }]}>Order Placed</Text>
+                          <Text style={[styles.timelineItemDate, { color: colors.textSecondary }]}>{formatDate(selectedOrder.created_at)}</Text>
                         </View>
                       </View>
 
@@ -751,8 +761,8 @@ export const MyOrdersScreen: React.FC = () => {
                         <View style={styles.timelineItemRow}>
                           <View style={[styles.timelineDot, { backgroundColor: '#3b82f6' }]} />
                           <View style={styles.timelineItemContent}>
-                            <Text style={styles.timelineItemTitle}>Order Packed</Text>
-                            <Text style={styles.timelineItemDate}>
+                            <Text style={[styles.timelineItemTitle, { color: colors.textPrimary }]}>Order Packed</Text>
+                            <Text style={[styles.timelineItemDate, { color: colors.textSecondary }]}>
                               {selectedOrder.packager.packed_at
                                 ? formatDate(selectedOrder.packager.packed_at)
                                 : 'Processing'}
@@ -766,12 +776,12 @@ export const MyOrdersScreen: React.FC = () => {
                         <View style={styles.timelineItemRow}>
                           <View style={[styles.timelineDot, { backgroundColor: '#8b5cf6' }]} />
                           <View style={styles.timelineItemContent}>
-                            <Text style={styles.timelineItemTitle}>Order Shipped</Text>
-                            <Text style={styles.timelineItemDate}>In transit</Text>
-                            <Text style={styles.timelineItemSubtext}>
+                            <Text style={[styles.timelineItemTitle, { color: colors.textPrimary }]}>Order Shipped</Text>
+                            <Text style={[styles.timelineItemDate, { color: colors.textSecondary }]}>In transit</Text>
+                            <Text style={[styles.timelineItemSubtext, { color: colors.textSecondary }]}>
                               Shipper: {selectedOrder.shipperName} • {selectedOrder.shipperPhone || 'N/A'}
                             </Text>
-                            <Text style={styles.timelineItemSubtext}>
+                            <Text style={[styles.timelineItemSubtext, { color: colors.textSecondary }]}>
                               Plate No.: {selectedOrder.vehiclePlate || 'N/A'}
                             </Text>
                           </View>
@@ -783,8 +793,8 @@ export const MyOrdersScreen: React.FC = () => {
                         <View style={styles.timelineItemRow}>
                           <View style={[styles.timelineDot, { backgroundColor: '#10b981' }]} />
                           <View style={styles.timelineItemContent}>
-                            <Text style={styles.timelineItemTitle}>Delivered</Text>
-                            <Text style={styles.timelineItemDate}>{formatDate(selectedOrder.updated_at)}</Text>
+                            <Text style={[styles.timelineItemTitle, { color: colors.textPrimary }]}>Delivered</Text>
+                            <Text style={[styles.timelineItemDate, { color: colors.textSecondary }]}>{formatDate(selectedOrder.updated_at)}</Text>
                           </View>
                         </View>
                       ) : null}
@@ -793,25 +803,25 @@ export const MyOrdersScreen: React.FC = () => {
 
                   {/* Store Information */}
                   {Boolean(selectedOrder.retailer) ? (
-                    <View style={styles.detailSectionCard}>
+                    <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                         <Ionicons name="storefront" size={15} color="#722ed1" style={{ marginRight: 6 }} />
-                        <Text style={styles.detailCardTitle}>Store Information</Text>
+                        <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>Store Information</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Store Name:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A'}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Store Name:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A'}</Text>
                       </View>
                       {Boolean(selectedOrder.retailer?.location) ? (
                         <View style={styles.infoRow}>
-                          <Text style={styles.infoLabel}>Location:</Text>
-                          <Text style={styles.infoValue}>{selectedOrder.retailer.location}</Text>
+                          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Location:</Text>
+                          <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.retailer.location}</Text>
                         </View>
                       ) : null}
                       {Boolean(selectedOrder.retailer?.phone) ? (
                         <View style={styles.infoRow}>
-                          <Text style={styles.infoLabel}>Phone:</Text>
-                          <Text style={styles.infoValue}>{selectedOrder.retailer.phone}</Text>
+                          <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Phone:</Text>
+                          <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.retailer.phone}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -819,49 +829,49 @@ export const MyOrdersScreen: React.FC = () => {
 
                   {/* Packager Information */}
                   {Boolean(selectedOrder.packager) ? (
-                    <View style={styles.detailSectionCard}>
+                    <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                         <Ionicons name="people" size={15} color="#3b82f6" style={{ marginRight: 6 }} />
-                        <Text style={styles.detailCardTitle}>Packager Information</Text>
+                        <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>Packager Information</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Name:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.packager.name || 'N/A'}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Name:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.packager.name || 'N/A'}</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Phone:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.packager.phone || 'N/A'}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Phone:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.packager.phone || 'N/A'}</Text>
                       </View>
                     </View>
                   ) : null}
 
                   {/* Shipper Information */}
                   {Boolean(selectedOrder.shipperName) ? (
-                    <View style={styles.detailSectionCard}>
+                    <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
                         <Ionicons name="car" size={15} color="#8b5cf6" style={{ marginRight: 6 }} />
-                        <Text style={styles.detailCardTitle}>Shipper Information</Text>
+                        <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>Shipper Information</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Name:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.shipperName}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Name:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.shipperName}</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Phone:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.shipperPhone || 'N/A'}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Phone:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.shipperPhone || 'N/A'}</Text>
                       </View>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Vehicle:</Text>
-                        <Text style={styles.infoValue}>{selectedOrder.vehiclePlate || 'N/A'}</Text>
+                        <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Vehicle:</Text>
+                        <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{selectedOrder.vehiclePlate || 'N/A'}</Text>
                       </View>
                     </View>
                   ) : null}
 
                   {/* Retailer Notes */}
                   {Boolean(selectedOrder.notes) ? (
-                    <View style={[styles.detailSectionCard, { backgroundColor: '#fffbe6', borderColor: '#ffe58f' }]}>
-                      <Text style={[styles.detailCardTitle, { color: '#d48806' }]}>Retailer Notes</Text>
-                      <Text style={{ fontSize: 12, color: '#874d00', fontStyle: 'italic' }}>
+                    <View style={[styles.detailSectionCard, isDark ? { backgroundColor: '#2a1c08', borderColor: '#78350f' } : { backgroundColor: '#fffbe6', borderColor: '#ffe58f' }]}>
+                      <Text style={[styles.detailCardTitle, { color: isDark ? '#fbbf24' : '#d48806' }]}>Retailer Notes</Text>
+                      <Text style={{ fontSize: 12, color: isDark ? '#fde68a' : '#874d00', fontStyle: 'italic' }}>
                         {selectedOrder.notes}
                       </Text>
                     </View>
@@ -869,20 +879,20 @@ export const MyOrdersScreen: React.FC = () => {
 
                   {/* Delivery Address */}
                   {Boolean(selectedOrder.delivery_address) ? (
-                    <View style={styles.detailSectionCard}>
+                    <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                         <Ionicons name="location" size={15} color="#ef4444" style={{ marginRight: 6 }} />
-                        <Text style={styles.detailCardTitle}>Delivery Address</Text>
+                        <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>Delivery Address</Text>
                       </View>
-                      <Text style={{ fontSize: 13, color: Colors.textPrimary }}>
+                      <Text style={{ fontSize: 13, color: colors.textPrimary }}>
                         {selectedOrder.delivery_address}
                       </Text>
                     </View>
                   ) : null}
 
                   {/* Order Items */}
-                  <View style={styles.detailSectionCard}>
-                    <Text style={styles.detailCardTitle}>
+                  <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                    <Text style={[styles.detailCardTitle, { color: colors.textPrimary }]}>
                       Items ({(selectedOrder.items || selectedOrder.orderItems || []).length})
                     </Text>
                     {(selectedOrder.items || selectedOrder.orderItems || []).map((item: any, idx: number) => {
@@ -891,8 +901,8 @@ export const MyOrdersScreen: React.FC = () => {
                       const itemTotal = item.total || unitPrice * item.quantity;
 
                       return (
-                        <View key={item.id || idx} style={styles.itemRowContainer}>
-                          <View style={styles.itemImagePlaceholder}>
+                        <View key={item.id || idx} style={[styles.itemRowContainer, isDark && { borderBottomColor: colors.border }]}>
+                          <View style={[styles.itemImagePlaceholder, isDark && { backgroundColor: colors.card }]}>
                             {Boolean(item.image) ? (
                               <Image source={{ uri: item.image }} style={styles.itemImage} />
                             ) : (
@@ -900,40 +910,40 @@ export const MyOrdersScreen: React.FC = () => {
                             )}
                           </View>
                           <View style={{ flex: 1, paddingHorizontal: 8 }}>
-                            <Text style={styles.itemNameText}>{itemName}</Text>
-                            <Text style={styles.itemQtyPriceText}>
+                            <Text style={[styles.itemNameText, { color: colors.textPrimary }]}>{itemName}</Text>
+                            <Text style={[styles.itemQtyPriceText, { color: colors.textSecondary }]}>
                               {formatPrice(unitPrice)} × {item.quantity}
                             </Text>
                           </View>
-                          <Text style={styles.itemTotalText}>{formatPrice(itemTotal)}</Text>
+                          <Text style={[styles.itemTotalText, { color: colors.textPrimary }]}>{formatPrice(itemTotal)}</Text>
                         </View>
                       );
                     })}
                   </View>
 
                   {/* Order Summary & Totals */}
-                  <View style={styles.detailSectionCard}>
+                  <View style={[styles.detailSectionCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                     <View style={styles.summaryRow}>
-                      <Text style={styles.summaryLabel}>Subtotal</Text>
-                      <Text style={styles.summaryValue}>{formatPrice(selectedOrder.subtotal || selectedOrder.total || 0)}</Text>
+                      <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Subtotal</Text>
+                      <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>{formatPrice(selectedOrder.subtotal || selectedOrder.total || 0)}</Text>
                     </View>
                     {Boolean(selectedOrder.delivery_fee && Number(selectedOrder.delivery_fee) > 0) ? (
                       <View style={styles.summaryRow}>
-                        <Text style={styles.summaryLabel}>Delivery Fee</Text>
-                        <Text style={styles.summaryValue}>{formatPrice(selectedOrder.delivery_fee)}</Text>
+                        <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Delivery Fee</Text>
+                        <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>{formatPrice(selectedOrder.delivery_fee)}</Text>
                       </View>
                     ) : null}
                     <View style={styles.summaryRow}>
-                      <Text style={[styles.summaryLabel, { color: Colors.textMuted }]}>Tax (18% VAT included)</Text>
-                      <Text style={[styles.summaryValue, { color: Colors.textMuted }]}>
+                      <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>Tax (18% VAT included)</Text>
+                      <Text style={[styles.summaryValue, { color: colors.textMuted }]}>
                         {formatPrice(
                           Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18)
                         )}
                       </Text>
                     </View>
-                    <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: '#e2e8f0', paddingTop: 8, marginTop: 4 }]}>
-                      <Text style={styles.summaryTotalLabel}>Total</Text>
-                      <Text style={styles.summaryTotalValue}>{formatPrice(selectedOrder.total || 0)}</Text>
+                    <View style={[styles.summaryRow, { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8, marginTop: 4 }]}>
+                      <Text style={[styles.summaryTotalLabel, { color: colors.textPrimary }]}>Total</Text>
+                      <Text style={[styles.summaryTotalValue, { color: colors.textPrimary }]}>{formatPrice(selectedOrder.total || 0)}</Text>
                     </View>
                   </View>
                 </>
@@ -941,18 +951,18 @@ export const MyOrdersScreen: React.FC = () => {
             </ScrollView>
 
             {/* Modal Actions Footer */}
-            <View style={styles.modalActionsFooter}>
+            <View style={[styles.modalActionsFooter, isDark && { borderTopColor: colors.border }]}>
               <TouchableOpacity
-                style={styles.receiptModalBtn}
+                style={[styles.receiptModalBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
                 onPress={handleOpenReceipt}
               >
-                <Ionicons name="document-text-outline" size={15} color={Colors.textPrimary} style={{ marginRight: 4 }} />
-                <Text style={styles.receiptModalBtnText}>View Receipt</Text>
+                <Ionicons name="document-text-outline" size={15} color={colors.textPrimary} style={{ marginRight: 4 }} />
+                <Text style={[styles.receiptModalBtnText, { color: colors.textPrimary }]}>View Receipt</Text>
               </TouchableOpacity>
 
               {selectedOrder?.status === 'shipped' ? (
                 <TouchableOpacity
-                  style={styles.confirmDeliveryModalBtn}
+                  style={[styles.confirmDeliveryModalBtn, isDark && { backgroundColor: '#1d4ed8' }]}
                   onPress={() => handleConfirmDelivery(selectedOrder)}
                 >
                   <Ionicons name="checkmark-circle-outline" size={16} color="#ffffff" style={{ marginRight: 4 }} />
@@ -973,10 +983,10 @@ export const MyOrdersScreen: React.FC = () => {
               ) : null}
 
               <TouchableOpacity
-                style={styles.closeModalBtn}
+                style={[styles.closeModalBtn, isDark && { backgroundColor: colors.inputBg }]}
                 onPress={() => setDetailsModalVisible(false)}
               >
-                <Text style={styles.closeModalText}>Close</Text>
+                <Text style={[styles.closeModalText, isDark && { color: colors.textPrimary }]}>Close</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -991,51 +1001,55 @@ export const MyOrdersScreen: React.FC = () => {
         onRequestClose={() => setReceiptModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.detailsModalCard}>
+          <View style={[styles.detailsModalCard, { backgroundColor: colors.card }]}>
             {/* Modal Header */}
-            <View style={styles.modalHeaderRow}>
+            <View style={[styles.modalHeaderRow, isDark && { borderBottomColor: colors.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                <Ionicons name="document-text-outline" size={19} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-                <Text style={styles.modalOrderNumber}>Order Receipt</Text>
+                <Ionicons name="document-text-outline" size={19} color={colors.textPrimary} style={{ marginRight: 8 }} />
+                <Text style={[styles.modalOrderNumber, { color: colors.textPrimary }]}>Order Receipt</Text>
               </View>
               <TouchableOpacity
                 onPress={() => setReceiptModalVisible(false)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
               {selectedOrder ? (
-                <View style={styles.receiptPaper}>
+                <View style={[styles.receiptPaper, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   {/* Receipt Header */}
-                  <View style={styles.receiptBrandHeader}>
+                  <View style={[styles.receiptBrandHeader, isDark && { borderBottomColor: colors.border }]}>
                     <Image
-                      source={require('../../assets/logo-big.png')}
+                      source={
+                        isDark
+                          ? require('../../assets/logo-big-black.png')
+                          : require('../../assets/logo-big.png')
+                      }
                       style={styles.receiptLogo}
                       resizeMode="contain"
                     />
                     <Text style={styles.receiptCompanyTitle}>Big Innovation Group Ltd</Text>
-                    <Text style={styles.receiptCompanyContact}>
+                    <Text style={[styles.receiptCompanyContact, { color: colors.textSecondary }]}>
                       Kigali, Rwanda | +250788541239 | info@big.co.rw
                     </Text>
                   </View>
 
                   {/* Receipt Info Table */}
-                  <View style={styles.receiptInfoBox}>
-                    <View style={styles.receiptInfoRow}>
-                      <Text style={styles.receiptInfoLabel}>Receipt #</Text>
-                      <Text style={styles.receiptInfoValueBold}>
+                  <View style={[styles.receiptInfoBox, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
+                    <View style={[styles.receiptInfoRow, isDark && { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.receiptInfoLabel, { color: colors.textSecondary }]}>Receipt #</Text>
+                      <Text style={[styles.receiptInfoValueBold, { color: colors.textPrimary }]}>
                         {selectedOrder.order_number || `ORD-${selectedOrder.id}`}
                       </Text>
                     </View>
-                    <View style={styles.receiptInfoRow}>
-                      <Text style={styles.receiptInfoLabel}>Date</Text>
-                      <Text style={styles.receiptInfoValue}>{formatDate(selectedOrder.created_at)}</Text>
+                    <View style={[styles.receiptInfoRow, isDark && { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.receiptInfoLabel, { color: colors.textSecondary }]}>Date</Text>
+                      <Text style={[styles.receiptInfoValue, { color: colors.textPrimary }]}>{formatDate(selectedOrder.created_at)}</Text>
                     </View>
-                    <View style={styles.receiptInfoRow}>
-                      <Text style={styles.receiptInfoLabel}>Status</Text>
+                    <View style={[styles.receiptInfoRow, isDark && { borderBottomColor: colors.border }]}>
+                      <Text style={[styles.receiptInfoLabel, { color: colors.textSecondary }]}>Status</Text>
                       <View
                         style={[
                           styles.statusBadgeLarge,
@@ -1057,8 +1071,8 @@ export const MyOrdersScreen: React.FC = () => {
                       </View>
                     </View>
                     <View style={[styles.receiptInfoRow, { borderBottomWidth: 0 }]}>
-                      <Text style={styles.receiptInfoLabel}>Payment Method</Text>
-                      <Text style={styles.receiptInfoValue}>
+                      <Text style={[styles.receiptInfoLabel, { color: colors.textSecondary }]}>Payment Method</Text>
+                      <Text style={[styles.receiptInfoValue, { color: colors.textPrimary }]}>
                         {selectedOrder.payment_method || 'N/A'}
                         {Boolean(selectedOrder.meter_id && selectedOrder.meter_id !== 'N/A')
                           ? ` (Meter: ${selectedOrder.meter_id})`
@@ -1068,23 +1082,23 @@ export const MyOrdersScreen: React.FC = () => {
                   </View>
 
                   {/* Store Info */}
-                  <View style={styles.receiptStoreBox}>
-                    <Text style={styles.receiptStoreLine}>
+                  <View style={[styles.receiptStoreBox, isDark && { borderBottomColor: colors.border }]}>
+                    <Text style={[styles.receiptStoreLine, { color: colors.textPrimary }]}>
                       <Text style={{ fontWeight: '700' }}>Store: </Text>
                       {selectedOrder.retailer?.name || selectedOrder.retailer?.shopName || 'N/A'}
                     </Text>
-                    <Text style={styles.receiptStoreLine}>
-                      <Text style={{ fontWeight: '700' }}>Location: </Text>
+                    <Text style={[styles.receiptStoreLine, { color: colors.textSecondary }]}>
+                      <Text style={{ fontWeight: '700', color: colors.textPrimary }}>Location: </Text>
                       {selectedOrder.retailer?.location || 'N/A'}
                     </Text>
                   </View>
 
                   {/* Items Table */}
-                  <View style={styles.receiptTableHeader}>
-                    <Text style={[styles.receiptTh, { flex: 2 }]}>Item</Text>
-                    <Text style={[styles.receiptTh, { width: 34, textAlign: 'center' }]}>Qty</Text>
-                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right' }]}>Price</Text>
-                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right' }]}>Total</Text>
+                  <View style={[styles.receiptTableHeader, isDark && { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+                    <Text style={[styles.receiptTh, { flex: 2, color: colors.textPrimary }]}>Item</Text>
+                    <Text style={[styles.receiptTh, { width: 34, textAlign: 'center', color: colors.textPrimary }]}>Qty</Text>
+                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right', color: colors.textPrimary }]}>Price</Text>
+                    <Text style={[styles.receiptTh, { flex: 1, textAlign: 'right', color: colors.textPrimary }]}>Total</Text>
                   </View>
 
                   {(selectedOrder.items || selectedOrder.orderItems || []).map((item: any, idx: number) => {
@@ -1092,17 +1106,17 @@ export const MyOrdersScreen: React.FC = () => {
                     const unitPrice = item.unit_price || item.price || 0;
                     const itemTotal = item.total || unitPrice * item.quantity;
                     return (
-                      <View key={item.id || idx} style={styles.receiptTableRow}>
-                        <Text style={[styles.receiptTd, { flex: 2 }]} numberOfLines={2}>
+                      <View key={item.id || idx} style={[styles.receiptTableRow, isDark && { borderBottomColor: colors.border }]}>
+                        <Text style={[styles.receiptTd, { flex: 2, color: colors.textPrimary }]} numberOfLines={2}>
                           {itemName}
                         </Text>
-                        <Text style={[styles.receiptTd, { width: 34, textAlign: 'center' }]}>
+                        <Text style={[styles.receiptTd, { width: 34, textAlign: 'center', color: colors.textPrimary }]}>
                           {item.quantity}
                         </Text>
-                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right' }]}>
+                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right', color: colors.textPrimary }]}>
                           {formatPrice(unitPrice)}
                         </Text>
-                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right', fontWeight: '600' }]}>
+                        <Text style={[styles.receiptTd, { flex: 1, textAlign: 'right', fontWeight: '600', color: colors.textPrimary }]}>
                           {formatPrice(itemTotal)}
                         </Text>
                       </View>
@@ -1110,32 +1124,32 @@ export const MyOrdersScreen: React.FC = () => {
                   })}
 
                   {/* Totals */}
-                  <View style={styles.receiptTotalsBox}>
+                  <View style={[styles.receiptTotalsBox, isDark && { borderTopColor: colors.border }]}>
                     <View style={styles.summaryRow}>
-                      <Text style={styles.summaryLabel}>Subtotal:</Text>
-                      <Text style={styles.summaryValue}>
+                      <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Subtotal:</Text>
+                      <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>
                         {formatPrice(selectedOrder.subtotal || selectedOrder.total || 0)}
                       </Text>
                     </View>
                     {Boolean(selectedOrder.delivery_fee && Number(selectedOrder.delivery_fee) > 0) ? (
                       <View style={styles.summaryRow}>
-                        <Text style={styles.summaryLabel}>Delivery Fee:</Text>
-                        <Text style={styles.summaryValue}>{formatPrice(selectedOrder.delivery_fee)}</Text>
+                        <Text style={[styles.summaryLabel, { color: colors.textSecondary }]}>Delivery Fee:</Text>
+                        <Text style={[styles.summaryValue, { color: colors.textPrimary }]}>{formatPrice(selectedOrder.delivery_fee)}</Text>
                       </View>
                     ) : null}
                     <View style={styles.summaryRow}>
-                      <Text style={[styles.summaryLabel, { color: Colors.textMuted }]}>
+                      <Text style={[styles.summaryLabel, { color: colors.textMuted }]}>
                         Tax (18% VAT included):
                       </Text>
-                      <Text style={[styles.summaryValue, { color: Colors.textMuted }]}>
+                      <Text style={[styles.summaryValue, { color: colors.textMuted }]}>
                         {formatPrice(
                           Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18)
                         )}
                       </Text>
                     </View>
-                    <View style={styles.receiptGrandTotalRow}>
-                      <Text style={styles.receiptGrandTotalText}>TOTAL:</Text>
-                      <Text style={styles.receiptGrandTotalText}>
+                    <View style={[styles.receiptGrandTotalRow, isDark && { borderTopColor: colors.border }]}>
+                      <Text style={[styles.receiptGrandTotalText, { color: colors.textPrimary }]}>TOTAL:</Text>
+                      <Text style={[styles.receiptGrandTotalText, { color: colors.textPrimary }]}>
                         {formatPrice(selectedOrder.total || 0)}
                       </Text>
                     </View>
@@ -1143,10 +1157,10 @@ export const MyOrdersScreen: React.FC = () => {
 
                   {/* Footer */}
                   <View style={styles.receiptFooterNote}>
-                    <Text style={styles.receiptFooterLine}>
+                    <Text style={[styles.receiptFooterLine, { color: colors.textSecondary }]}>
                       Thank you for shopping with Big Innovation Group Ltd!
                     </Text>
-                    <Text style={styles.receiptFooterLine}>
+                    <Text style={[styles.receiptFooterLine, { color: colors.textSecondary }]}>
                       For support: +250788541239 | info@big.co.rw
                     </Text>
                   </View>
@@ -1155,9 +1169,9 @@ export const MyOrdersScreen: React.FC = () => {
             </ScrollView>
 
             {/* Receipt Footer Buttons */}
-            <View style={styles.modalActionsFooter}>
+            <View style={[styles.modalActionsFooter, isDark && { borderTopColor: colors.border }]}>
               <TouchableOpacity
-                style={[styles.downloadReceiptBtn, downloadingPdf && { opacity: 0.7 }]}
+                style={[styles.downloadReceiptBtn, isDark && { backgroundColor: '#1d4ed8' }, downloadingPdf && { opacity: 0.7 }]}
                 onPress={handleDownloadReceipt}
                 disabled={downloadingPdf}
               >
@@ -1171,10 +1185,10 @@ export const MyOrdersScreen: React.FC = () => {
                 )}
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.closeModalBtn}
+                style={[styles.closeModalBtn, isDark && { backgroundColor: colors.inputBg }]}
                 onPress={() => setReceiptModalVisible(false)}
               >
-                <Text style={styles.closeModalText}>Close</Text>
+                <Text style={[styles.closeModalText, isDark && { color: colors.textPrimary }]}>Close</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1187,28 +1201,32 @@ export const MyOrdersScreen: React.FC = () => {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalBackdrop}
         >
-          <View style={styles.cancelModalCard}>
+          <View style={[styles.cancelModalCard, { backgroundColor: colors.card }]}>
             <View style={styles.cancelModalHeader}>
               <Ionicons name="alert-circle" size={24} color="#ef4444" style={{ marginRight: 8 }} />
-              <Text style={styles.cancelModalTitle}>Cancel Order</Text>
+              <Text style={[styles.cancelModalTitle, { color: colors.textPrimary }]}>Cancel Order</Text>
             </View>
 
-            <View style={styles.cancelWarningBox}>
-              <Text style={styles.cancelWarningTitle}>Are you sure you want to cancel this order?</Text>
-              <Text style={styles.cancelWarningDesc}>
+            <View style={[styles.cancelWarningBox, isDark && { backgroundColor: '#2d1215', borderColor: '#7f1d1d' }]}>
+              <Text style={[styles.cancelWarningTitle, isDark && { color: '#fca5a5' }]}>Are you sure you want to cancel this order?</Text>
+              <Text style={[styles.cancelWarningDesc, isDark && { color: '#fecaca' }]}>
                 Order: {selectedOrder?.order_number || `ORD-${selectedOrder?.id}`} • Total:{' '}
                 {formatPrice(selectedOrder?.total || 0)}
               </Text>
             </View>
 
-            <Text style={styles.inputSectionLabel}>Reason for Cancellation</Text>
+            <Text style={[styles.inputSectionLabel, { color: colors.textPrimary }]}>Reason for Cancellation</Text>
             <ScrollView style={{ maxHeight: 160 }} showsVerticalScrollIndicator={false}>
               {CANCEL_REASONS.map((reason) => {
                 const isSelected = selectedReason === reason;
                 return (
                   <TouchableOpacity
                     key={reason}
-                    style={[styles.reasonOptionItem, isSelected && styles.reasonOptionItemSelected]}
+                    style={[
+                      styles.reasonOptionItem,
+                      isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      isSelected && [styles.reasonOptionItemSelected, isDark && { backgroundColor: colors.primaryLight, borderColor: colors.primary }],
+                    ]}
                     onPress={() => setSelectedReason(reason)}
                     activeOpacity={0.7}
                   >
@@ -1218,7 +1236,7 @@ export const MyOrdersScreen: React.FC = () => {
                       color={isSelected ? Colors.primary : '#94a3b8'}
                       style={{ marginRight: 8 }}
                     />
-                    <Text style={[styles.reasonOptionText, isSelected && styles.reasonOptionTextSelected]}>
+                    <Text style={[styles.reasonOptionText, { color: colors.textPrimary }, isSelected && styles.reasonOptionTextSelected]}>
                       {reason}
                     </Text>
                   </TouchableOpacity>
@@ -1226,9 +1244,9 @@ export const MyOrdersScreen: React.FC = () => {
               })}
             </ScrollView>
 
-            <Text style={[styles.inputSectionLabel, { marginTop: 12 }]}>Additional Notes (Optional)</Text>
+            <Text style={[styles.inputSectionLabel, { marginTop: 12, color: colors.textPrimary }]}>Additional Notes (Optional)</Text>
             <TextInput
-              style={styles.cancelNotesInput}
+              style={[styles.cancelNotesInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Any additional information..."
               placeholderTextColor="#94a3b8"
               value={additionalNotes}
@@ -1239,11 +1257,11 @@ export const MyOrdersScreen: React.FC = () => {
 
             <View style={styles.cancelModalActions}>
               <TouchableOpacity
-                style={styles.keepOrderBtn}
+                style={[styles.keepOrderBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
                 onPress={() => setCancelModalVisible(false)}
                 disabled={cancelling}
               >
-                <Text style={styles.keepOrderText}>Keep Order</Text>
+                <Text style={[styles.keepOrderText, { color: colors.textPrimary }]}>Keep Order</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

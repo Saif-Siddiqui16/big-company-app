@@ -17,6 +17,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { gasService, walletService, gasRechargeService } from '../services/apiServices';
 
 interface GasMeter {
@@ -46,6 +47,7 @@ interface GasTopupScreenProps {
 }
 
 export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
+  const { isDark, colors } = useTheme();
   const [meters, setMeters] = useState<GasMeter[]>([]);
   const [safetyToast, setSafetyToast] = useState<string | null>(null);
   const [history, setHistory] = useState<GasTopupRecord[]>([]);
@@ -281,22 +283,22 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
     : [];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {safetyToast ? (
-        <View style={styles.safetyToast}>
+        <View style={[styles.safetyToast, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Ionicons name="checkmark-circle" size={16} color="#52c41a" style={{ marginRight: 6 }} />
-          <Text style={styles.safetyToastText}>{safetyToast}</Text>
+          <Text style={[styles.safetyToastText, { color: colors.textPrimary }]}>{safetyToast}</Text>
         </View>
       ) : null}
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#ea580c']} />}
     >
       {/* Signature Orange Top Hero Banner (matching web) */}
       <LinearGradient
-        colors={['#ff7300', '#ff5500', '#ea580c']}
+        colors={isDark ? ['#7c2d12', '#9a3412', '#6b2710'] : ['#ff7300', '#ff5500', '#ea580c']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.heroBanner}
@@ -337,7 +339,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
       <View style={styles.sectionHeaderRow}>
         <View style={styles.sectionTitleWithBadge}>
           <Ionicons name="water-outline" size={20} color="#ea580c" style={{ marginRight: 6 }} />
-          <Text style={styles.sectionTitle}>My Gas Meters</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>My Gas Meters</Text>
           <View style={styles.meterCountBadge}>
             <Text style={styles.meterCountText}>{meters.length}</Text>
           </View>
@@ -348,15 +350,15 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#ea580c" />
-          <Text style={styles.loadingText}>Loading gas meters from backend...</Text>
+          <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading gas meters from backend...</Text>
         </View>
       ) : meters.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <View style={styles.emptyIconCircle}>
+        <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.emptyIconCircle, isDark && { backgroundColor: '#2c1810' }]}>
             <Ionicons name="flame-outline" size={44} color="#f97316" />
           </View>
-          <Text style={styles.emptyTitle}>No Gas Meters Assigned</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Gas Meters Assigned</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
             Your registered gas meters will appear here. Please contact customer service or your retailer to link a meter to your account.
           </Text>
         </View>
@@ -370,7 +372,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
           return (
             <LinearGradient
               key={meter.id}
-              colors={['#ff7300', '#ff5500', '#f97316']}
+              colors={isDark ? ['#7c2d12', '#6b2710', '#431407'] : ['#ff7300', '#ff5500', '#f97316']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.meterCard}
@@ -378,14 +380,26 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
               {/* Card Header */}
               <View style={styles.meterCardHeader}>
                 <Text style={styles.meterAliasText}>{meter.alias}</Text>
-                <View style={[styles.typePill, isPiping ? styles.typePillPiping : styles.typePillToken]}>
+                <View
+                  style={[
+                    styles.typePill,
+                    isPiping ? styles.typePillPiping : styles.typePillToken,
+                    isDark && { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+                  ]}
+                >
                   <Ionicons
                     name={isPiping ? 'hardware-chip-outline' : 'flash-outline'}
                     size={11}
-                    color={isPiping ? '#0891b2' : '#d97706'}
+                    color={isPiping ? (isDark ? '#38bdf8' : '#0891b2') : (isDark ? '#fbbf24' : '#d97706')}
                     style={{ marginRight: 3 }}
                   />
-                  <Text style={[styles.typePillText, isPiping ? styles.typeTextPiping : styles.typeTextToken]}>
+                  <Text
+                    style={[
+                      styles.typePillText,
+                      isPiping ? styles.typeTextPiping : styles.typeTextToken,
+                      isDark && { color: isPiping ? '#38bdf8' : '#fbbf24' },
+                    ]}
+                  >
                     {isPiping ? 'Piping' : 'Token'}
                   </Text>
                 </View>
@@ -449,7 +463,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
               {/* Bottom Card Action Buttons */}
               <View style={styles.cardFooterActions}>
                 <TouchableOpacity
-                  style={styles.buyGasBtn}
+                  style={[styles.buyGasBtn, isDark && { backgroundColor: colors.card, borderWidth: 1, borderColor: '#ea580c' }]}
                   onPress={() => {
                     if (onBuyGas) {
                       onBuyGas(meter.meter_number);
@@ -458,8 +472,8 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                     }
                   }}
                 >
-                  <Ionicons name="flash" size={14} color="#ea580c" style={{ marginRight: 5 }} />
-                  <Text style={styles.buyGasBtnText}>Buy Gas</Text>
+                  <Ionicons name="flash" size={14} color={isDark ? '#fb923c' : '#ea580c'} style={{ marginRight: 5 }} />
+                  <Text style={[styles.buyGasBtnText, isDark && { color: '#fdba74' }]}>Buy Gas</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.historyBtn} onPress={() => openHistoryModal(meter)}>
@@ -480,53 +494,53 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Gas Purchase</Text>
-                <Text style={styles.modalSub}>
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Gas Purchase</Text>
+                <Text style={[styles.modalSub, { color: colors.textSecondary }]}>
                   {selectedMeter?.alias} • {selectedMeter?.meter_number}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setTopupModalVisible(false)} style={styles.closeBtn}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              <TouchableOpacity onPress={() => setTopupModalVisible(false)} style={[styles.closeBtn, isDark && { backgroundColor: colors.inputBg }]}>
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {purchaseResult ? (
               <View style={styles.resultContainer}>
                 <Ionicons name="checkmark-circle" size={56} color={Colors.success} style={{ alignSelf: 'center' }} />
-                <Text style={styles.resultTitle}>Purchase Successful!</Text>
-                <Text style={styles.resultSub}>Your prepaid gas has been credited.</Text>
+                <Text style={[styles.resultTitle, { color: colors.textPrimary }]}>Purchase Successful!</Text>
+                <Text style={[styles.resultSub, { color: colors.textSecondary }]}>Your prepaid gas has been credited.</Text>
 
-                <View style={styles.resultDetailBox}>
+                <View style={[styles.resultDetailBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <View style={styles.resultRow}>
-                    <Text style={styles.resultLabel}>Meter:</Text>
-                    <Text style={styles.resultValue}>{purchaseResult.meter_number}</Text>
+                    <Text style={[styles.resultLabel, { color: colors.textSecondary }]}>Meter:</Text>
+                    <Text style={[styles.resultValue, { color: colors.textPrimary }]}>{purchaseResult.meter_number}</Text>
                   </View>
                   <View style={styles.resultRow}>
-                    <Text style={styles.resultLabel}>Amount:</Text>
-                    <Text style={styles.resultValue}>{purchaseResult.amount.toLocaleString()} RWF</Text>
+                    <Text style={[styles.resultLabel, { color: colors.textSecondary }]}>Amount:</Text>
+                    <Text style={[styles.resultValue, { color: colors.textPrimary }]}>{purchaseResult.amount.toLocaleString()} RWF</Text>
                   </View>
                   <View style={styles.resultRow}>
-                    <Text style={styles.resultLabel}>Units Added:</Text>
-                    <Text style={[styles.resultValue, { color: '#059669', fontWeight: '800' }]}>
+                    <Text style={[styles.resultLabel, { color: colors.textSecondary }]}>Units Added:</Text>
+                    <Text style={[styles.resultValue, { color: isDark ? '#34d399' : '#059669', fontWeight: '800' }]}>
                       {purchaseResult.units} m³
                     </Text>
                   </View>
                   <View style={styles.resultRow}>
-                    <Text style={styles.resultLabel}>Payment:</Text>
-                    <Text style={styles.resultValue}>{purchaseResult.payment_method}</Text>
+                    <Text style={[styles.resultLabel, { color: colors.textSecondary }]}>Payment:</Text>
+                    <Text style={[styles.resultValue, { color: colors.textPrimary }]}>{purchaseResult.payment_method}</Text>
                   </View>
 
                   {purchaseResult.token && (
-                    <View style={styles.tokenBox}>
+                    <View style={[styles.tokenBox, isDark && { backgroundColor: colors.card, borderColor: '#ea580c' }]}>
                       <Text style={styles.tokenLabel}>STS 20-DIGIT TOKEN CODE:</Text>
-                      <Text selectable={true} style={styles.tokenCodeText}>
+                      <Text selectable={true} style={[styles.tokenCodeText, isDark && { color: colors.textPrimary }]}>
                         {purchaseResult.token}
                       </Text>
                       <TouchableOpacity
-                        style={styles.shareTokenBtn}
+                        style={[styles.shareTokenBtn, isDark && { backgroundColor: colors.inputBg }]}
                         onPress={() => handleShareToken(purchaseResult.token!, purchaseResult.meter_number)}
                       >
                         <Ionicons name="share-social-outline" size={14} color="#ea580c" style={{ marginRight: 4 }} />
@@ -536,7 +550,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                   )}
                 </View>
 
-                <TouchableOpacity style={styles.doneBtn} onPress={() => setTopupModalVisible(false)}>
+                <TouchableOpacity style={[styles.doneBtn, isDark && { backgroundColor: '#9a3412' }]} onPress={() => setTopupModalVisible(false)}>
                   <Text style={styles.doneBtnText}>Close</Text>
                 </TouchableOpacity>
               </View>
@@ -547,7 +561,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                 keyboardShouldPersistTaps="always"
               >
                 {/* Predefined Quick Amounts (Dynamic from backend plans) */}
-                <Text style={styles.formLabel}>Select Purchase Amount (RWF):</Text>
+                <Text style={[styles.formLabel, { color: colors.textPrimary }]}>Select Purchase Amount (RWF):</Text>
                 {predefinedPlans.length > 0 && (
                   <View style={styles.quickAmountsRow}>
                     {predefinedPlans.map((plan) => {
@@ -555,10 +569,14 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                       return (
                         <TouchableOpacity
                           key={plan.id}
-                          style={[styles.quickAmtBtn, topupAmount === amtStr && styles.quickAmtBtnActive]}
+                          style={[
+                            styles.quickAmtBtn,
+                            isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                            topupAmount === amtStr && styles.quickAmtBtnActive,
+                          ]}
                           onPress={() => setTopupAmount(amtStr)}
                         >
-                          <Text style={[styles.quickAmtText, topupAmount === amtStr && styles.quickAmtTextActive]}>
+                          <Text style={[styles.quickAmtText, { color: colors.textPrimary }, topupAmount === amtStr && styles.quickAmtTextActive]}>
                             {plan.amount.toLocaleString()}
                           </Text>
                         </TouchableOpacity>
@@ -568,32 +586,33 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                 )}
 
                 <TextInput
-                  style={styles.amountInput}
+                  style={[styles.amountInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                   placeholder="Enter custom amount in RWF"
+                  placeholderTextColor={Colors.textMuted}
                   keyboardType="numeric"
                   value={topupAmount}
                   onChangeText={setTopupAmount}
                 />
 
-                <Text style={styles.volumeEstimateText}>
+                <Text style={[styles.volumeEstimateText, { color: colors.textSecondary }]}>
                   Estimated Gas Volume: {(Number(topupAmount || 0) / gasPriceRate).toFixed(2)} m³ (@ {gasPriceRate} RWF/m³)
                 </Text>
 
                 {/* Payment Option Selector */}
-                <Text style={[styles.formLabel, { marginTop: 14 }]}>Payment Method:</Text>
+                <Text style={[styles.formLabel, { marginTop: 14, color: colors.textPrimary }]}>Payment Method:</Text>
                 <TouchableOpacity
-                  style={[styles.payOptionCard, paymentOption === 'wallet' && styles.payOptionActive]}
+                  style={[styles.payOptionCard, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, paymentOption === 'wallet' && [styles.payOptionActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }]]}
                   onPress={() => setPaymentOption('wallet')}
                 >
                   <View style={styles.payOptionLeft}>
                     <Ionicons
                       name="wallet-outline"
                       size={20}
-                      color={paymentOption === 'wallet' ? '#ea580c' : Colors.textSecondary}
+                      color={paymentOption === 'wallet' ? '#ea580c' : colors.textSecondary}
                     />
                     <View style={{ marginLeft: 10 }}>
-                      <Text style={styles.payOptionTitle}>Dashboard Wallet</Text>
-                      <Text style={styles.payOptionBalance}>
+                      <Text style={[styles.payOptionTitle, { color: colors.textPrimary }]}>Dashboard Wallet</Text>
+                      <Text style={[styles.payOptionBalance, { color: colors.textSecondary }]}>
                         Available: {dashboardBalance.toLocaleString()} RWF
                       </Text>
                     </View>
@@ -602,36 +621,36 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.payOptionCard, paymentOption === 'credit_wallet' && styles.payOptionActive]}
+                  style={[styles.payOptionCard, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, paymentOption === 'credit_wallet' && [styles.payOptionActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }]]}
                   onPress={() => setPaymentOption('credit_wallet')}
                 >
                   <View style={styles.payOptionLeft}>
                     <Ionicons
                       name="card-outline"
                       size={20}
-                      color={paymentOption === 'credit_wallet' ? '#ea580c' : Colors.textSecondary}
+                      color={paymentOption === 'credit_wallet' ? '#ea580c' : colors.textSecondary}
                     />
                     <View style={{ marginLeft: 10 }}>
-                      <Text style={styles.payOptionTitle}>Credit Wallet</Text>
-                      <Text style={styles.payOptionBalance}>Available: {creditBalance.toLocaleString()} RWF</Text>
+                      <Text style={[styles.payOptionTitle, { color: colors.textPrimary }]}>Credit Wallet</Text>
+                      <Text style={[styles.payOptionBalance, { color: colors.textSecondary }]}>Available: {creditBalance.toLocaleString()} RWF</Text>
                     </View>
                   </View>
                   <View style={[styles.radioCircle, paymentOption === 'credit_wallet' && styles.radioActive]} />
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.payOptionCard, paymentOption === 'mobile_money' && styles.payOptionActive]}
+                  style={[styles.payOptionCard, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }, paymentOption === 'mobile_money' && [styles.payOptionActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }]]}
                   onPress={() => setPaymentOption('mobile_money')}
                 >
                   <View style={styles.payOptionLeft}>
                     <Ionicons
                       name="phone-portrait-outline"
                       size={20}
-                      color={paymentOption === 'mobile_money' ? '#ea580c' : Colors.textSecondary}
+                      color={paymentOption === 'mobile_money' ? '#ea580c' : colors.textSecondary}
                     />
                     <View style={{ marginLeft: 10 }}>
-                      <Text style={styles.payOptionTitle}>Mobile Money</Text>
-                      <Text style={styles.payOptionBalance}>MTN MoMo / Airtel Money</Text>
+                      <Text style={[styles.payOptionTitle, { color: colors.textPrimary }]}>Mobile Money</Text>
+                      <Text style={[styles.payOptionBalance, { color: colors.textSecondary }]}>MTN MoMo / Airtel Money</Text>
                     </View>
                   </View>
                   <View style={[styles.radioCircle, paymentOption === 'mobile_money' && styles.radioActive]} />
@@ -639,8 +658,9 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
 
                 {paymentOption === 'mobile_money' && (
                   <TextInput
-                    style={[styles.amountInput, { marginTop: 8 }]}
+                    style={[styles.amountInput, { marginTop: 8, backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                     placeholder="Enter phone number (e.g. 0788123456)"
+                    placeholderTextColor={Colors.textMuted}
                     keyboardType="phone-pad"
                     value={momoPhone}
                     onChangeText={setMomoPhone}
@@ -648,7 +668,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                 )}
 
                 <TouchableOpacity
-                  style={[styles.submitTopupBtn, submitting && { opacity: 0.7 }]}
+                  style={[styles.submitTopupBtn, isDark && { backgroundColor: '#9a3412' }, submitting && { opacity: 0.7 }]}
                   onPress={handleConfirmPurchase}
                   disabled={submitting}
                 >
@@ -671,25 +691,25 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
           ======================================================== */}
       <Modal visible={historyModalVisible} transparent animationType="slide" onRequestClose={() => setHistoryModalVisible(false)}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { maxHeight: '82%' }]}>
+          <View style={[styles.modalContent, { maxHeight: '82%', backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                <Ionicons name="time-outline" size={18} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-                <Text style={styles.modalTitle} numberOfLines={1}>
+                <Ionicons name="time-outline" size={18} color={colors.textPrimary} style={{ marginRight: 8 }} />
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]} numberOfLines={1}>
                   Top Up History - {selectedMeter?.alias || 'My Meter'}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setHistoryModalVisible(false)} style={styles.closeBtn}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+              <TouchableOpacity onPress={() => setHistoryModalVisible(false)} style={[styles.closeBtn, isDark && { backgroundColor: colors.inputBg }]}>
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {/* Blue Info Alert matching web */}
-            <View style={styles.historyInfoAlert}>
-              <Ionicons name="information-circle" size={20} color="#1677ff" style={{ marginRight: 10, marginTop: 1 }} />
+            <View style={[styles.historyInfoAlert, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+              <Ionicons name="information-circle" size={20} color={isDark ? colors.ussdText : '#1677ff'} style={{ marginRight: 10, marginTop: 1 }} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.historyInfoTitle}>Top Up History</Text>
-                <Text style={styles.historyInfoDesc}>
+                <Text style={[styles.historyInfoTitle, { color: isDark ? '#e0f2fe' : '#1e293b' }]}>Top Up History</Text>
+                <Text style={[styles.historyInfoDesc, { color: isDark ? colors.ussdText : '#475569' }]}>
                   Showing gas top-up transaction history for meter {selectedMeter?.meter_number}.
                 </Text>
               </View>
@@ -697,23 +717,23 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
 
             {selectedMeterHistory.length === 0 ? (
               <View style={styles.emptyHistoryBox}>
-                <Ionicons name="document-text-outline" size={40} color={Colors.textMuted} />
-                <Text style={styles.emptyHistoryTitle}>No Recharge History Found</Text>
-                <Text style={styles.emptyHistorySub}>
+                <Ionicons name="document-text-outline" size={40} color={colors.textMuted} />
+                <Text style={[styles.emptyHistoryTitle, { color: colors.textPrimary }]}>No Recharge History Found</Text>
+                <Text style={[styles.emptyHistorySub, { color: colors.textSecondary }]}>
                   Past prepaid purchases for this meter will appear here.
                 </Text>
               </View>
             ) : (
               <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={styles.historyTableHeader}>
-                  <Text style={[styles.historyTh, { flex: 1.3 }]}>Date</Text>
-                  <Text style={[styles.historyTh, { flex: 1.2 }]}>Activity</Text>
-                  <Text style={[styles.historyTh, { width: 76, textAlign: 'right' }]}>Amount</Text>
+                <View style={[styles.historyTableHeader, isDark && { backgroundColor: colors.inputBg, borderBottomColor: colors.border }]}>
+                  <Text style={[styles.historyTh, { flex: 1.3, color: colors.textSecondary }]}>Date</Text>
+                  <Text style={[styles.historyTh, { flex: 1.2, color: colors.textSecondary }]}>Activity</Text>
+                  <Text style={[styles.historyTh, { width: 76, textAlign: 'right', color: colors.textSecondary }]}>Amount</Text>
                 </View>
 
                 {selectedMeterHistory.map((item) => (
-                  <View key={item.id} style={styles.historyTableRow}>
-                    <Text style={[styles.historyTdDate, { flex: 1.3 }]}>
+                  <View key={item.id} style={[styles.historyTableRow, isDark && { borderBottomColor: colors.border }]}>
+                    <Text style={[styles.historyTdDate, { flex: 1.3, color: colors.textSecondary }]}>
                       {new Date(item.created_at).toLocaleDateString('en-US', {
                         day: 'numeric',
                         month: 'short',
@@ -724,7 +744,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
                     </Text>
                     <View style={{ flex: 1.2, flexDirection: 'row', alignItems: 'center' }}>
                       <Ionicons name="card-outline" size={14} color="#1890ff" style={{ marginRight: 5 }} />
-                      <Text style={styles.historyTdActivity}>Gas Top-up</Text>
+                      <Text style={[styles.historyTdActivity, { color: colors.textPrimary }]}>Gas Top-up</Text>
                     </View>
                     <Text style={[styles.historyTdAmount, { width: 76 }]}>
                       +{Math.abs(Number(item.units || 0)).toFixed(2)} m³
@@ -736,10 +756,10 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
 
             <View style={{ alignItems: 'flex-end', marginTop: 14 }}>
               <TouchableOpacity
-                style={styles.historyCloseBtn}
+                style={[styles.historyCloseBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
                 onPress={() => setHistoryModalVisible(false)}
               >
-                <Text style={styles.historyCloseBtnText}>Close</Text>
+                <Text style={[styles.historyCloseBtnText, { color: colors.textPrimary }]}>Close</Text>
               </TouchableOpacity>
             </View>
           </View>

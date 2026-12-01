@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { rewardsService, gasService, profileService } from '../services/apiServices';
 
 interface GasMeterItem {
@@ -40,6 +41,7 @@ interface RewardTransactionItem {
 }
 
 export const RewardsScreen: React.FC = () => {
+  const { isDark, colors } = useTheme();
   // Tabs: 'overview' | 'history' (matching the Web Portal)
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [loading, setLoading] = useState<boolean>(true);
@@ -311,13 +313,13 @@ export const RewardsScreen: React.FC = () => {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#6366f1']} />}
     >
       {/* 1. Header Hero Card (Spacious Mobile Layout - Zero Overlap) */}
-      <LinearGradient colors={['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
+      <LinearGradient colors={isDark ? ['#312e81', '#4c1d95', '#3730a3'] : ['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
         {/* Top Header: Title & Subtitle */}
         <View style={styles.heroHeader}>
           <View style={styles.fireIconWrap}>
@@ -353,14 +355,15 @@ export const RewardsScreen: React.FC = () => {
           <TouchableOpacity
             style={[
               styles.sendToMeterBtn,
+              isDark && { backgroundColor: colors.card, borderWidth: 1, borderColor: '#6366f1' },
               gasRewardBalance < 0.1 && styles.sendToMeterBtnDisabled,
             ]}
             activeOpacity={0.85}
             disabled={gasRewardBalance < 0.1}
             onPress={() => setSendToMeterModalVisible(true)}
           >
-            <Ionicons name="paper-plane" size={14} color="#4f46e5" style={{ marginRight: 6 }} />
-            <Text style={styles.sendToMeterBtnText}>Send to Meter</Text>
+            <Ionicons name="paper-plane" size={14} color={isDark ? '#a5b4fc' : '#4f46e5'} style={{ marginRight: 6 }} />
+            <Text style={[styles.sendToMeterBtnText, isDark && { color: '#e0e7ff' }]}>Send to Meter</Text>
           </TouchableOpacity>
         </View>
 
@@ -372,35 +375,35 @@ export const RewardsScreen: React.FC = () => {
       </LinearGradient>
 
       {/* 2. Tabs Row: Overview vs History (Matching Web 1:1) */}
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'overview' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'overview' && [styles.tabBtnActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('overview')}
           activeOpacity={0.8}
         >
           <Ionicons
             name="gift-outline"
             size={16}
-            color={activeTab === 'overview' ? '#4f46e5' : '#64748b'}
+            color={activeTab === 'overview' ? '#4f46e5' : colors.textSecondary}
             style={{ marginRight: 6 }}
           />
-          <Text style={[styles.tabBtnText, activeTab === 'overview' && styles.tabBtnTextActive]}>
+          <Text style={[styles.tabBtnText, { color: colors.textSecondary }, activeTab === 'overview' && styles.tabBtnTextActive]}>
             Overview
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'history' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'history' && [styles.tabBtnActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('history')}
           activeOpacity={0.8}
         >
           <Ionicons
             name="time-outline"
             size={16}
-            color={activeTab === 'history' ? '#4f46e5' : '#64748b'}
+            color={activeTab === 'history' ? '#4f46e5' : colors.textSecondary}
             style={{ marginRight: 6 }}
           />
-          <Text style={[styles.tabBtnText, activeTab === 'history' && styles.tabBtnTextActive]}>
+          <Text style={[styles.tabBtnText, { color: colors.textSecondary }, activeTab === 'history' && styles.tabBtnTextActive]}>
             History
           </Text>
         </TouchableOpacity>
@@ -410,96 +413,96 @@ export const RewardsScreen: React.FC = () => {
       {activeTab === 'overview' && (
         <View style={styles.tabContentContainer}>
           {/* Section: How to Earn Gas Rewards */}
-          <View style={styles.sectionCard}>
-            <Text style={styles.sectionTitle}>How to Earn Gas Rewards</Text>
+          <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>How to Earn Gas Rewards</Text>
 
             {/* Card 1: Shop and get free gas (Yellow Theme) */}
-            <View style={[styles.howToEarnCard, { backgroundColor: '#fff7e6', borderColor: '#ffd591' }]}>
-              <View style={[styles.howToIconBox, { backgroundColor: '#ffe7ba' }]}>
+            <View style={[styles.howToEarnCard, isDark ? { backgroundColor: '#2a1c08', borderColor: '#78350f' } : { backgroundColor: '#fff7e6', borderColor: '#ffd591' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: isDark ? '#451a03' : '#ffe7ba' }]}>
                 <Ionicons name="cart-outline" size={24} color="#ff7300" />
               </View>
               <View style={styles.howToTextBox}>
-                <Text style={styles.howToTitle}>Shop and get free gas</Text>
-                <Text style={styles.howToSub}>Earn gas rewards as you shop with BIG stores</Text>
+                <Text style={[styles.howToTitle, { color: colors.textPrimary }]}>Shop and get free gas</Text>
+                <Text style={[styles.howToSub, { color: colors.textSecondary }]}>Earn gas rewards as you shop with BIG stores</Text>
               </View>
               <Ionicons name="flame" size={20} color="#ff7300" />
             </View>
 
             {/* Card 2: Share your gas rewards with friends (Purple Theme) */}
-            <View style={[styles.howToEarnCard, { backgroundColor: '#f9f0ff', borderColor: '#d3adf7' }]}>
-              <View style={[styles.howToIconBox, { backgroundColor: '#efdbff' }]}>
-                <Ionicons name="gift-outline" size={24} color="#722ed1" />
+            <View style={[styles.howToEarnCard, isDark ? { backgroundColor: '#241438', borderColor: '#581c87' } : { backgroundColor: '#f9f0ff', borderColor: '#d3adf7' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: isDark ? '#3b0764' : '#efdbff' }]}>
+                <Ionicons name="gift-outline" size={24} color={isDark ? '#c084fc' : '#722ed1'} />
               </View>
               <View style={styles.howToTextBox}>
-                <Text style={styles.howToTitle}>Share your gas rewards with your friends</Text>
-                <Text style={styles.howToSub}>
+                <Text style={[styles.howToTitle, { color: colors.textPrimary }]}>Share your gas rewards with your friends</Text>
+                <Text style={[styles.howToSub, { color: colors.textSecondary }]}>
                   While shopping, enter your friend's Reward Wallet ID to share your purchase rewards with them
                 </Text>
               </View>
-              <Ionicons name="share-social-outline" size={20} color="#722ed1" />
+              <Ionicons name="share-social-outline" size={20} color={isDark ? '#c084fc' : '#722ed1'} />
             </View>
 
             {/* Card 3: Share your experience with friends (Blue Theme) */}
-            <View style={[styles.howToEarnCard, { backgroundColor: '#e6f7ff', borderColor: '#91d5ff' }]}>
-              <View style={[styles.howToIconBox, { backgroundColor: '#bae7ff' }]}>
-                <Ionicons name="chatbubble-ellipses-outline" size={24} color="#1890ff" />
+            <View style={[styles.howToEarnCard, isDark ? { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder } : { backgroundColor: '#e6f7ff', borderColor: '#91d5ff' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: isDark ? '#1e3a5f' : '#bae7ff' }]}>
+                <Ionicons name="chatbubble-ellipses-outline" size={24} color={isDark ? '#7dd3fc' : '#1890ff'} />
               </View>
               <View style={styles.howToTextBox}>
-                <Text style={styles.howToTitle}>Share your experience with friends</Text>
-                <Text style={styles.howToSub}>
+                <Text style={[styles.howToTitle, { color: colors.textPrimary }]}>Share your experience with friends</Text>
+                <Text style={[styles.howToSub, { color: colors.textSecondary }]}>
                   Inform friends and family, this information should be known by all
                 </Text>
               </View>
-              <Ionicons name="people-outline" size={20} color="#1890ff" />
+              <Ionicons name="people-outline" size={20} color={isDark ? '#7dd3fc' : '#1890ff'} />
             </View>
 
             {/* Card 4: Invite friends (Green Theme) */}
-            <View style={[styles.howToEarnCard, { backgroundColor: '#f6ffed', borderColor: '#b7eb8f' }]}>
-              <View style={[styles.howToIconBox, { backgroundColor: '#d9f7be' }]}>
-                <Ionicons name="person-add-outline" size={24} color="#52c41a" />
+            <View style={[styles.howToEarnCard, isDark ? { backgroundColor: colors.primaryLight, borderColor: colors.primaryDark } : { backgroundColor: '#f6ffed', borderColor: '#b7eb8f' }]}>
+              <View style={[styles.howToIconBox, { backgroundColor: isDark ? '#065f46' : '#d9f7be' }]}>
+                <Ionicons name="person-add-outline" size={24} color={isDark ? '#34d399' : '#52c41a'} />
               </View>
               <View style={styles.howToTextBox}>
-                <Text style={styles.howToTitle}>Invite friends</Text>
-                <Text style={styles.howToSub}>Copy the link and share with friends to sign up</Text>
+                <Text style={[styles.howToTitle, { color: colors.textPrimary }]}>Invite friends</Text>
+                <Text style={[styles.howToSub, { color: colors.textSecondary }]}>Copy the link and share with friends to sign up</Text>
               </View>
-              <Ionicons name="link-outline" size={20} color="#52c41a" />
+              <Ionicons name="link-outline" size={20} color={isDark ? '#34d399' : '#52c41a'} />
             </View>
           </View>
 
           {/* Section: Share Big Innovation Group Ltd */}
-          <View style={styles.sectionCard}>
+          <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.shareHeaderRow}>
               <Ionicons name="share-social" size={18} color="#4f46e5" style={{ marginRight: 6 }} />
-              <Text style={styles.sectionTitle}>Share Big Innovation Group Ltd</Text>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Share Big Innovation Group Ltd</Text>
             </View>
-            <Text style={styles.sharePromptText}>
+            <Text style={[styles.sharePromptText, { color: colors.textSecondary }]}>
               Copy the link and share with friends and family to sign up!
             </Text>
 
             <View style={styles.shareInputContainer}>
-              <View style={styles.shareLinkBox}>
-                <Text style={styles.shareLinkText} numberOfLines={1} ellipsizeMode="middle">
+              <View style={[styles.shareLinkBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Text style={[styles.shareLinkText, { color: colors.textPrimary }]} numberOfLines={1} ellipsizeMode="middle">
                   {consumerWebLink}
                 </Text>
               </View>
 
               <View style={styles.shareActionsRow}>
                 <TouchableOpacity
-                  style={[styles.shareActionBtn, styles.copyBtn]}
+                  style={[styles.shareActionBtn, styles.copyBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
                   onPress={handleCopyLink}
                   activeOpacity={0.8}
                 >
                   <Ionicons
                     name={copiedLink ? 'checkmark-circle' : 'copy-outline'}
                     size={15}
-                    color="#475569"
+                    color={colors.textSecondary}
                     style={{ marginRight: 4 }}
                   />
-                  <Text style={styles.copyBtnText}>{copiedLink ? 'Copied' : 'Copy'}</Text>
+                  <Text style={[styles.copyBtnText, { color: colors.textPrimary }]}>{copiedLink ? 'Copied' : 'Copy'}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={[styles.shareActionBtn, styles.nativeShareBtn]}
+                  style={[styles.shareActionBtn, styles.nativeShareBtn, isDark && { backgroundColor: '#3730a3' }]}
                   onPress={handleShareLink}
                   activeOpacity={0.85}
                 >
@@ -515,22 +518,22 @@ export const RewardsScreen: React.FC = () => {
       {/* 4. TAB 2: HISTORY */}
       {activeTab === 'history' && (
         <View style={styles.tabContentContainer}>
-          <View style={styles.sectionCard}>
+          <View style={[styles.sectionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.historyHeaderRow}>
-              <Text style={styles.sectionTitle}>Reward Transactions</Text>
-              <Text style={styles.historyCountText}>{history.length} records</Text>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Reward Transactions</Text>
+              <Text style={[styles.historyCountText, { color: colors.textSecondary }]}>{history.length} records</Text>
             </View>
 
             {loading ? (
               <View style={styles.loadingWrap}>
                 <ActivityIndicator size="small" color="#4f46e5" />
-                <Text style={styles.loadingText}>Loading history...</Text>
+                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading history...</Text>
               </View>
             ) : history.length === 0 ? (
               <View style={styles.emptyState}>
                 <Ionicons name="time-outline" size={48} color="#cbd5e1" />
-                <Text style={styles.emptyStateTitle}>No history yet</Text>
-                <Text style={styles.emptyStateSub}>
+                <Text style={[styles.emptyStateTitle, { color: colors.textPrimary }]}>No history yet</Text>
+                <Text style={[styles.emptyStateSub, { color: colors.textSecondary }]}>
                   Start earning points by buying gas or referring friends!
                 </Text>
               </View>
@@ -540,11 +543,11 @@ export const RewardsScreen: React.FC = () => {
                 const gasAmount = (Math.abs(tx.points || 0) * 0.01).toFixed(4);
 
                 return (
-                  <View key={tx.id || idx} style={styles.historyItemCard}>
+                  <View key={tx.id || idx} style={[styles.historyItemCard, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                     <View style={styles.historyTopRow}>
                       <View style={styles.historyDateCol}>
-                        <Text style={styles.historyDate}>{formatDate(tx.created_at)}</Text>
-                        <Text style={styles.historyDesc}>{tx.description}</Text>
+                        <Text style={[styles.historyDate, { color: colors.textMuted }]}>{formatDate(tx.created_at)}</Text>
+                        <Text style={[styles.historyDesc, { color: colors.textPrimary }]}>{tx.description}</Text>
                       </View>
                       <View style={styles.historyAmountCol}>
                         <Text
@@ -559,21 +562,21 @@ export const RewardsScreen: React.FC = () => {
                     </View>
 
                     <View style={styles.historyDetailsRow}>
-                      <View style={styles.detailBadge}>
-                        <Text style={styles.detailLabel}>Meter: </Text>
-                        <Text style={styles.detailVal}>{tx.meter_id || 'N/A'}</Text>
+                      <View style={[styles.detailBadge, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Meter: </Text>
+                        <Text style={[styles.detailVal, { color: colors.textPrimary }]}>{tx.meter_id || 'N/A'}</Text>
                       </View>
 
-                      <View style={styles.detailBadge}>
-                        <Text style={styles.detailLabel}>Order: </Text>
-                        <Text style={styles.detailVal}>
+                      <View style={[styles.detailBadge, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Order: </Text>
+                        <Text style={[styles.detailVal, { color: colors.textPrimary }]}>
                           {tx.order_amount ? `${Number(tx.order_amount).toLocaleString()} RWF` : 'N/A'}
                         </Text>
                       </View>
 
-                      <View style={styles.detailBadge}>
-                        <Text style={styles.detailLabel}>Ref: </Text>
-                        <Text style={styles.detailVal}>{tx.order_id || 'N/A'}</Text>
+                      <View style={[styles.detailBadge, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Ref: </Text>
+                        <Text style={[styles.detailVal, { color: colors.textPrimary }]}>{tx.order_id || 'N/A'}</Text>
                       </View>
                     </View>
                   </View>
@@ -590,14 +593,14 @@ export const RewardsScreen: React.FC = () => {
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="paper-plane" size={18} color="#4f46e5" style={{ marginRight: 8 }} />
-                <Text style={styles.modalTitle}>Send Gas Rewards to Meter</Text>
+                <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Send Gas Rewards to Meter</Text>
               </View>
               <TouchableOpacity onPress={() => setSendToMeterModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -608,20 +611,21 @@ export const RewardsScreen: React.FC = () => {
               style={{ maxHeight: 480 }}
             >
               {/* Balance Alert Box */}
-              <View style={styles.balanceAlertBox}>
-                <Ionicons name="information-circle" size={18} color="#1890ff" style={{ marginRight: 8 }} />
-                <Text style={styles.balanceAlertText}>
+              <View style={[styles.balanceAlertBox, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+                <Ionicons name="information-circle" size={18} color={isDark ? colors.ussdText : '#1890ff'} style={{ marginRight: 8 }} />
+                <Text style={[styles.balanceAlertText, isDark && { color: '#e0f2fe' }]}>
                   Available Balance: <Text style={{ fontWeight: '700' }}>{gasRewardBalance.toFixed(4)} M³</Text>
                 </Text>
               </View>
 
               {/* Meter Type Selector */}
-              <Text style={styles.fieldLabel}>Meter Type</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Meter Type</Text>
               <View style={styles.meterTypeRow}>
                 <TouchableOpacity
                   style={[
                     styles.meterTypeOption,
-                    sendMeterType === 'LORA_NB' && styles.meterTypeOptionActive,
+                    isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                    sendMeterType === 'LORA_NB' && [styles.meterTypeOptionActive, isDark && { backgroundColor: '#1e1b4b', borderColor: '#6366f1' }],
                   ]}
                   onPress={() => setSendMeterType('LORA_NB')}
                   activeOpacity={0.8}
@@ -635,6 +639,7 @@ export const RewardsScreen: React.FC = () => {
                   <Text
                     style={[
                       styles.meterTypeText,
+                      { color: colors.textPrimary },
                       sendMeterType === 'LORA_NB' && styles.meterTypeTextActive,
                     ]}
                   >
@@ -645,7 +650,8 @@ export const RewardsScreen: React.FC = () => {
                 <TouchableOpacity
                   style={[
                     styles.meterTypeOption,
-                    sendMeterType === 'GPRS' && styles.meterTypeOptionActive,
+                    isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                    sendMeterType === 'GPRS' && [styles.meterTypeOptionActive, isDark && { backgroundColor: '#1e1b4b', borderColor: '#6366f1' }],
                   ]}
                   onPress={() => setSendMeterType('GPRS')}
                   activeOpacity={0.8}
@@ -659,6 +665,7 @@ export const RewardsScreen: React.FC = () => {
                   <Text
                     style={[
                       styles.meterTypeText,
+                      { color: colors.textPrimary },
                       sendMeterType === 'GPRS' && styles.meterTypeTextActive,
                     ]}
                   >
@@ -670,7 +677,7 @@ export const RewardsScreen: React.FC = () => {
               {/* Quick Select from Registered Meters (if any) */}
               {registeredMeters.length > 0 && (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={styles.quickSelectLabel}>Quick Select Registered Meter:</Text>
+                  <Text style={[styles.quickSelectLabel, { color: colors.textSecondary }]}>Quick Select Registered Meter:</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.registeredChipsRow}>
                     {registeredMeters.map((m, idx) => {
                       const num = m.meterNumber || m.meter_number || '';
@@ -678,7 +685,11 @@ export const RewardsScreen: React.FC = () => {
                       return (
                         <TouchableOpacity
                           key={m.id || idx}
-                          style={[styles.regMeterChip, isSelected && styles.regMeterChipActive]}
+                          style={[
+                            styles.regMeterChip,
+                            isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                            isSelected && [styles.regMeterChipActive, isDark && { backgroundColor: '#1e1b4b', borderColor: '#6366f1' }],
+                          ]}
                           onPress={() => {
                             setSendMeterNumber(num);
                             const mType = (m.type || m.meter_type || '').toUpperCase();
@@ -689,10 +700,10 @@ export const RewardsScreen: React.FC = () => {
                           <Ionicons
                             name="speedometer-outline"
                             size={14}
-                            color={isSelected ? '#4f46e5' : '#64748b'}
+                            color={isSelected ? '#4f46e5' : colors.textSecondary}
                             style={{ marginRight: 4 }}
                           />
-                          <Text style={[styles.regMeterChipText, isSelected && styles.regMeterChipTextActive]}>
+                          <Text style={[styles.regMeterChipText, { color: colors.textPrimary }, isSelected && styles.regMeterChipTextActive]}>
                             {num}
                           </Text>
                         </TouchableOpacity>
@@ -703,11 +714,11 @@ export const RewardsScreen: React.FC = () => {
               )}
 
               {/* Recipient Meter Number */}
-              <Text style={styles.fieldLabel}>Recipient Meter Number</Text>
-              <View style={styles.textInputWrap}>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Recipient Meter Number</Text>
+              <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="flame-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.textPrimary }]}
                   placeholder="e.g. 20240001 or MTR-1002"
                   placeholderTextColor="#94a3b8"
                   value={sendMeterNumber}
@@ -716,11 +727,11 @@ export const RewardsScreen: React.FC = () => {
               </View>
 
               {/* Amount in M³ */}
-              <Text style={styles.fieldLabel}>Amount (M³)</Text>
-              <View style={styles.textInputWrap}>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Amount (M³)</Text>
+              <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="speedometer-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.textPrimary }]}
                   placeholder="0.1 (Step: 0.1, Min: 0.1 M³)"
                   placeholderTextColor="#94a3b8"
                   keyboardType="decimal-pad"
@@ -728,16 +739,16 @@ export const RewardsScreen: React.FC = () => {
                   onChangeText={setSendAmount}
                 />
               </View>
-              <Text style={styles.inputHelperText}>
+              <Text style={[styles.inputHelperText, { color: colors.textMuted }]}>
                 Minimum transfer is 0.1 M³ with 1 decimal precision (e.g. 0.1, 0.4 M³).
               </Text>
 
               {/* SMS Phone Number */}
-              <Text style={styles.fieldLabel}>SMS Phone Number</Text>
-              <View style={styles.textInputWrap}>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>SMS Phone Number</Text>
+              <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="call-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.textPrimary }]}
                   placeholder="e.g. 0788799997 or +250..."
                   placeholderTextColor="#94a3b8"
                   keyboardType="phone-pad"
@@ -748,7 +759,7 @@ export const RewardsScreen: React.FC = () => {
 
               {/* Submit Button */}
               <TouchableOpacity
-                style={[styles.modalSubmitBtn, submitting && { opacity: 0.6 }]}
+                style={[styles.modalSubmitBtn, isDark && { backgroundColor: '#3730a3' }, submitting && { opacity: 0.6 }]}
                 onPress={handleSendToMeterSubmit}
                 disabled={submitting}
                 activeOpacity={0.85}

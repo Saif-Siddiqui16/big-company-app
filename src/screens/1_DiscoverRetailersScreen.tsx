@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { retailerService, profileService } from '../services/apiServices';
 
 interface DiscoverRetailersScreenProps {
@@ -90,6 +91,7 @@ const showToast = (msg: string) => {
 export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = ({
   onNavigateToShop,
 }) => {
+  const { isDark, colors } = useTheme();
   const [loading, setLoading] = useState(false);
 
   // Location filters (same as web)
@@ -286,7 +288,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
       automaticallyAdjustKeyboardInsets={true}
@@ -294,19 +296,25 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
     >
       {/* Title */}
       <View style={styles.titleRow}>
-        <Ionicons name="link-outline" size={24} color={Colors.textPrimary} style={{ marginRight: 8 }} />
-        <Text style={styles.screenTitle}>Discover Retailers</Text>
+        <Ionicons name="link-outline" size={24} color={colors.textPrimary} style={{ marginRight: 8 }} />
+        <Text style={[styles.screenTitle, { color: colors.textPrimary }]}>Discover Retailers</Text>
       </View>
 
       {/* Approved info (only when approved by >= 1 retailer) */}
       {approvedRetailersCount > 0 ? (
-        <View style={[styles.alertBox, styles.alertSuccess]}>
+        <View
+          style={[
+            styles.alertBox,
+            styles.alertSuccess,
+            isDark && { backgroundColor: '#064e3b', borderColor: '#059669' },
+          ]}
+        >
           <Ionicons name="checkmark-circle" size={20} color="#52c41a" style={styles.alertIcon} />
           <View style={styles.alertTextCol}>
-            <Text style={styles.alertTitle}>
+            <Text style={[styles.alertTitle, { color: colors.textPrimary }]}>
               You are approved by {approvedRetailersCount} retailer{approvedRetailersCount > 1 ? 's' : ''}
             </Text>
-            <Text style={styles.alertDesc}>
+            <Text style={[styles.alertDesc, { color: colors.textSecondary }]}>
               You can place orders from any retailer that has approved your link request. You can also send requests to other retailers.
             </Text>
           </View>
@@ -315,11 +323,17 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
       {/* Guidance when no approvals & no pending */}
       {approvedRetailersCount === 0 && pendingRequests.length === 0 ? (
-        <View style={[styles.alertBox, styles.alertWarning]}>
+        <View
+          style={[
+            styles.alertBox,
+            styles.alertWarning,
+            isDark && { backgroundColor: '#451a03', borderColor: '#b45309' },
+          ]}
+        >
           <Ionicons name="alert-circle" size={20} color="#faad14" style={styles.alertIcon} />
           <View style={styles.alertTextCol}>
-            <Text style={styles.alertTitle}>Link to Retailers</Text>
-            <Text style={styles.alertDesc}>
+            <Text style={[styles.alertTitle, { color: colors.textPrimary }]}>Link to Retailers</Text>
+            <Text style={[styles.alertDesc, { color: colors.textSecondary }]}>
               Send link requests to retailers you want to buy from. Once approved, you can place orders. You can link to multiple retailers!
             </Text>
           </View>
@@ -328,36 +342,41 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
       {/* My Linked Retailers (only when there are any) */}
       {linkedRetailers.length > 0 ? (
-        <View style={[styles.card, styles.linkedCardBorder]}>
+        <View style={[styles.card, styles.linkedCardBorder, { backgroundColor: colors.card }]}>
           <View style={styles.cardHeader}>
-            <Ionicons name="link" size={18} color={Colors.textPrimary} style={{ marginRight: 6 }} />
-            <Text style={styles.cardTitle}>My Linked Retailers</Text>
+            <Ionicons name="link" size={18} color={colors.textPrimary} style={{ marginRight: 6 }} />
+            <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>My Linked Retailers</Text>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={{ minWidth: 490 }}>
-              <View style={styles.tableHeader}>
-                <Text style={[styles.tableColHeader, { width: 150 }]}>Retailer</Text>
-                <Text style={[styles.tableColHeader, { width: 230 }]}>Location</Text>
-                <Text style={[styles.tableColHeader, { width: 110, textAlign: 'right' }]}>Action</Text>
+              <View
+                style={[
+                  styles.tableHeader,
+                  { backgroundColor: isDark ? colors.inputBg : '#fafafa', borderBottomColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.tableColHeader, { width: 150, color: colors.textSecondary }]}>Retailer</Text>
+                <Text style={[styles.tableColHeader, { width: 230, color: colors.textSecondary }]}>Location</Text>
+                <Text style={[styles.tableColHeader, { width: 110, textAlign: 'right', color: colors.textSecondary }]}>Action</Text>
               </View>
 
               {linkedRetailers.map((item) => (
-                <View key={item.id} style={styles.tableRow}>
+                <View key={item.id} style={[styles.tableRow, { borderBottomColor: colors.border }]}>
                   <View style={{ width: 150, flexDirection: 'row', alignItems: 'center', paddingRight: 10 }}>
-                    <Ionicons name="storefront-outline" size={16} color="#64748b" style={{ marginRight: 6 }} />
-                    <Text style={styles.shopNameText} numberOfLines={2}>
+                    <Ionicons name="storefront-outline" size={16} color={colors.textMuted} style={{ marginRight: 6 }} />
+                    <Text style={[styles.shopNameText, { color: colors.textPrimary }]} numberOfLines={2}>
                       {item.shopName || item.name}
                     </Text>
                   </View>
                   <View style={{ width: 230, paddingRight: 10, justifyContent: 'center' }}>
-                    <Text style={styles.locationText} numberOfLines={2}>
+                    <Text style={[styles.locationText, { color: colors.textSecondary }]} numberOfLines={2}>
                       {item.address || ''}
                     </Text>
                   </View>
                   <View style={{ width: 110, alignItems: 'flex-end', justifyContent: 'center' }}>
                     <TouchableOpacity
-                      style={styles.btnPrimary}
+                      style={[styles.btnPrimary, isDark && { backgroundColor: '#1d4ed8' }]}
                       activeOpacity={0.8}
                       onPress={() => onNavigateToShop(String(item.id))}
                     >
@@ -402,9 +421,9 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
       ) : null}
 
       {/* Find Store by Location */}
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.findHeaderRow}>
-          <Text style={styles.cardTitle}>Find Store by Location</Text>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Find Store by Location</Text>
           <View style={styles.headerLinks}>
             <TouchableOpacity style={styles.linkBtn} onPress={handleRefresh}>
               <Ionicons name="search-outline" size={13} color="#1677ff" />
@@ -440,12 +459,19 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
           />
 
           <View style={styles.filterButtonsRow}>
-            <TouchableOpacity style={styles.findStoresButton} onPress={fetchRetailers} activeOpacity={0.85}>
+            <TouchableOpacity style={[styles.findStoresButton, isDark && { backgroundColor: '#1d4ed8' }]} onPress={fetchRetailers} activeOpacity={0.85}>
               <Ionicons name="search" size={14} color="#ffffff" style={{ marginRight: 4 }} />
               <Text style={styles.findStoresButtonText}>Find Stores</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.clearButton} onPress={handleClear} activeOpacity={0.85}>
-              <Text style={styles.clearButtonText}>Clear</Text>
+            <TouchableOpacity
+              style={[
+                styles.clearButton,
+                { backgroundColor: colors.inputBg, borderColor: colors.border },
+              ]}
+              onPress={handleClear}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.clearButtonText, { color: colors.textPrimary }]}>Clear</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -472,24 +498,24 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
               const phoneDisplay = record.phone || record.user?.phone || matchedReq?.retailerPhone || 'N/A';
 
               return (
-                <View key={record.id} style={styles.retailerCard}>
+                <View key={record.id} style={[styles.retailerCard, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   {/* Retailer */}
                   <View style={styles.retTopRow}>
                     <View style={{ flex: 1, paddingRight: 8 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Ionicons name="storefront-outline" size={15} color={Colors.textPrimary} style={{ marginRight: 6 }} />
-                        <Text style={styles.retName}>{record.shopName || record.name}</Text>
+                        <Ionicons name="storefront-outline" size={15} color={colors.textPrimary} style={{ marginRight: 6 }} />
+                        <Text style={[styles.retName, { color: colors.textPrimary }]}>{record.shopName || record.name}</Text>
                         {record.isVerified ? (
                           <Ionicons name="checkmark-circle-outline" size={15} color="#52c41a" style={{ marginLeft: 4 }} />
                         ) : null}
                       </View>
                       <View style={styles.metaRow}>
-                        <Ionicons name="location-outline" size={12} color={Colors.textMuted} />
-                        <Text style={styles.metaText}>{record.address || 'No address'}</Text>
+                        <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+                        <Text style={[styles.metaText, { color: colors.textSecondary }]}>{record.address || 'No address'}</Text>
                       </View>
                       <View style={styles.metaRow}>
-                        <Ionicons name="call-outline" size={12} color={Colors.textMuted} />
-                        <Text style={styles.metaText}>{phoneDisplay}</Text>
+                        <Ionicons name="call-outline" size={12} color={colors.textMuted} />
+                        <Text style={[styles.metaText, { color: colors.textSecondary }]}>{phoneDisplay}</Text>
                       </View>
                     </View>
 
@@ -508,17 +534,21 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
                   {/* Actions (same 4 cases as web) */}
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
-                      style={isApproved ? styles.btnPrimary : styles.btnDefault}
+                      style={
+                        isApproved
+                          ? [styles.btnPrimary, isDark && { backgroundColor: '#1d4ed8' }]
+                          : [styles.btnDefault, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]
+                      }
                       onPress={() => onNavigateToShop(String(record.id))}
                       activeOpacity={0.85}
                     >
                       <Ionicons
                         name="cart-outline"
                         size={13}
-                        color={isApproved ? '#ffffff' : Colors.textPrimary}
+                        color={isApproved ? '#ffffff' : colors.textPrimary}
                         style={{ marginRight: 4 }}
                       />
-                      <Text style={isApproved ? styles.btnPrimaryText : styles.btnDefaultText}>
+                      <Text style={isApproved ? styles.btnPrimaryText : [styles.btnDefaultText, { color: colors.textPrimary }]}>
                         {isApproved ? 'Shop Now' : 'View Products'}
                       </Text>
                     </TouchableOpacity>
@@ -546,7 +576,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
                     {isRejected ? (
                       <>
                         <Tag color="red" icon="close-circle-outline" label="Rejected" />
-                        <TouchableOpacity style={styles.btnGreen} onPress={() => openSendRequest(record)} activeOpacity={0.85}>
+                        <TouchableOpacity style={[styles.btnGreen, isDark && { backgroundColor: '#047857' }]} onPress={() => openSendRequest(record)} activeOpacity={0.85}>
                           <Ionicons name="send" size={12} color="#ffffff" style={{ marginRight: 4 }} />
                           <Text style={styles.btnPrimaryText}>Resend Request</Text>
                         </TouchableOpacity>
@@ -554,7 +584,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
                     ) : null}
 
                     {noRequest && !record.isLinked ? (
-                      <TouchableOpacity style={styles.btnGreen} onPress={() => openSendRequest(record)} activeOpacity={0.85}>
+                      <TouchableOpacity style={[styles.btnGreen, isDark && { backgroundColor: '#047857' }]} onPress={() => openSendRequest(record)} activeOpacity={0.85}>
                         <Ionicons name="send" size={12} color="#ffffff" style={{ marginRight: 4 }} />
                         <Text style={styles.btnPrimaryText}>Send Link Request</Text>
                       </TouchableOpacity>
@@ -599,23 +629,23 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
       {/* Location Picker Modal (searchable, like web Select showSearch) */}
       <Modal visible={pickerType !== null} transparent animationType="slide" onRequestClose={() => setPickerType(null)}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={[styles.modalContent, { maxHeight: '75%' }]}>
+          <View style={[styles.modalContent, { maxHeight: '75%', backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
                 {pickerType === 'province' ? 'Select Province' : pickerType === 'district' ? 'Select District' : 'Select Sector'}
               </Text>
               <TouchableOpacity onPress={() => { setPickerType(null); setPickerSearch(''); }}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
             {pickerType !== 'province' ? (
-              <View style={styles.pickerSearchWrap}>
-                <Ionicons name="search" size={15} color={Colors.textMuted} />
+              <View style={[styles.pickerSearchWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="search" size={15} color={colors.textMuted} />
                 <TextInput
-                  style={styles.pickerSearchInput}
+                  style={[styles.pickerSearchInput, { color: colors.textPrimary }]}
                   placeholder="Search..."
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={colors.textMuted}
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
                 />
@@ -624,7 +654,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
             <ScrollView keyboardShouldPersistTaps="always">
               {pickerOptions.length === 0 ? (
-                <Text style={styles.emptyText}>No data</Text>
+                <Text style={[styles.emptyText, { color: colors.textMuted }]}>No data</Text>
               ) : (
                 pickerOptions.map((opt) => {
                   const selected =
@@ -634,10 +664,20 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
                   return (
                     <TouchableOpacity
                       key={opt.value}
-                      style={[styles.pickerOption, selected && styles.pickerOptionSelected]}
+                      style={[
+                        styles.pickerOption,
+                        { borderBottomColor: colors.border },
+                        selected && [styles.pickerOptionSelected, isDark && { backgroundColor: '#172554' }],
+                      ]}
                       onPress={() => handlePick(opt.value)}
                     >
-                      <Text style={[styles.pickerOptionText, selected && { color: '#1677ff', fontWeight: '700' }]}>
+                      <Text
+                        style={[
+                          styles.pickerOptionText,
+                          { color: colors.textPrimary },
+                          selected && { color: '#1677ff', fontWeight: '700' },
+                        ]}
+                      >
                         {opt.label}
                       </Text>
                       {selected ? <Ionicons name="checkmark" size={16} color="#1677ff" /> : null}
@@ -653,34 +693,45 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
       {/* Send Link Request Modal (same content as web) */}
       <Modal visible={requestModalVisible} transparent animationType="slide" onRequestClose={() => setRequestModalVisible(false)}>
         <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Send Link Request</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Send Link Request</Text>
               <TouchableOpacity
                 onPress={() => {
                   setRequestModalVisible(false);
                   setRequestMessage('');
                 }}
               >
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.alertBox, styles.alertInfo]}>
+            <View
+              style={[
+                styles.alertBox,
+                styles.alertInfo,
+                isDark && { backgroundColor: '#172554', borderColor: '#1d4ed8' },
+              ]}
+            >
               <View style={styles.alertTextCol}>
-                <Text style={styles.alertTitle}>Request to link with</Text>
-                <Text style={styles.alertDesc}>{selectedRetailer?.shopName || selectedRetailer?.name}</Text>
+                <Text style={[styles.alertTitle, { color: colors.textPrimary }]}>Request to link with</Text>
+                <Text style={[styles.alertDesc, { color: colors.textSecondary }]}>
+                  {selectedRetailer?.shopName || selectedRetailer?.name}
+                </Text>
               </View>
             </View>
 
             <TextInput
-              style={styles.messageInput}
+              style={[
+                styles.messageInput,
+                { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary },
+              ]}
               multiline
               numberOfLines={4}
               placeholder="Add a message for the retailer (optional)"
               value={requestMessage}
               onChangeText={setRequestMessage}
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
             />
 
             <Text style={styles.modalNote}>
@@ -697,7 +748,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
               >
                 <Text style={styles.modalCancelText}>Cancel</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.modalSubmitBtn} onPress={handleSendRequest} disabled={sendingRequest}>
+              <TouchableOpacity style={[styles.modalSubmitBtn, isDark && { backgroundColor: '#1d4ed8' }]} onPress={handleSendRequest} disabled={sendingRequest}>
                 {sendingRequest ? (
                   <ActivityIndicator size="small" color="#ffffff" />
                 ) : (
@@ -742,25 +793,39 @@ const SelectBox: React.FC<{
   disabled?: boolean;
   onPress: () => void;
   onClear?: () => void;
-}> = ({ placeholder, value, disabled, onPress, onClear }) => (
-  <TouchableOpacity
-    style={[styles.selectBox, disabled && styles.selectBoxDisabled]}
-    onPress={onPress}
-    disabled={disabled}
-    activeOpacity={0.8}
-  >
-    <Text style={[styles.selectText, !value && styles.selectPlaceholder]} numberOfLines={1}>
-      {value || placeholder}
-    </Text>
-    {value && onClear ? (
-      <TouchableOpacity onPress={onClear} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <Ionicons name="close-circle" size={16} color="#bfbfbf" />
-      </TouchableOpacity>
-    ) : (
-      <Ionicons name="chevron-down" size={15} color={disabled ? '#d9d9d9' : '#8c8c8c'} />
-    )}
-  </TouchableOpacity>
-);
+}> = ({ placeholder, value, disabled, onPress, onClear }) => {
+  const { isDark, colors } = useTheme();
+  return (
+    <TouchableOpacity
+      style={[
+        styles.selectBox,
+        { backgroundColor: colors.inputBg, borderColor: colors.border },
+        disabled && [styles.selectBoxDisabled, isDark && { backgroundColor: '#0f172a', opacity: 0.55 }],
+      ]}
+      onPress={onPress}
+      disabled={disabled}
+      activeOpacity={0.8}
+    >
+      <Text
+        style={[
+          styles.selectText,
+          { color: colors.textPrimary },
+          !value && [styles.selectPlaceholder, { color: colors.textMuted }],
+        ]}
+        numberOfLines={1}
+      >
+        {value || placeholder}
+      </Text>
+      {value && onClear ? (
+        <TouchableOpacity onPress={onClear} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+        </TouchableOpacity>
+      ) : (
+        <Ionicons name="chevron-down" size={15} color={disabled ? colors.textMuted : colors.textSecondary} />
+      )}
+    </TouchableOpacity>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {

@@ -14,6 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { gasRechargeService, gasService, walletService } from '../services/apiServices';
 
 interface GasMeter {
@@ -51,6 +52,7 @@ interface GasMeterRechargeScreenProps {
 export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
   initialMeterNumber,
 }) => {
+  const { isDark, colors } = useTheme();
   const [currentStep, setCurrentStep] = useState<0 | 1>(0);
   const [activeTab, setActiveTab] = useState<'recharge' | 'history'>('recharge');
   const [loading, setLoading] = useState<boolean>(true);
@@ -347,7 +349,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
       automaticallyAdjustKeyboardInsets={true}
@@ -379,33 +381,33 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
       </LinearGradient>
 
       {/* ── TOP SEGMENT TABS ── */}
-      <View style={styles.tabContainer}>
+      <View style={[styles.tabContainer, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.tabButton, activeTab === 'recharge' && styles.tabButtonActive]}
+          style={[styles.tabButton, activeTab === 'recharge' && [styles.tabButtonActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('recharge')}
         >
           <Ionicons
             name="flash-outline"
             size={16}
-            color={activeTab === 'recharge' ? '#ea580c' : '#64748b'}
+            color={activeTab === 'recharge' ? '#ea580c' : colors.textSecondary}
             style={{ marginRight: 6 }}
           />
-          <Text style={[styles.tabText, activeTab === 'recharge' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'recharge' && styles.tabTextActive]}>
             Recharge Meter
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.tabButton, activeTab === 'history' && styles.tabButtonActive]}
+          style={[styles.tabButton, activeTab === 'history' && [styles.tabButtonActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('history')}
         >
           <Ionicons
             name="time-outline"
             size={16}
-            color={activeTab === 'history' ? '#ea580c' : '#64748b'}
+            color={activeTab === 'history' ? '#ea580c' : colors.textSecondary}
             style={{ marginRight: 6 }}
           />
-          <Text style={[styles.tabText, activeTab === 'history' && styles.tabTextActive]}>
+          <Text style={[styles.tabText, { color: colors.textSecondary }, activeTab === 'history' && styles.tabTextActive]}>
             Recent Recharges ({history.length})
           </Text>
         </TouchableOpacity>
@@ -414,11 +416,11 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
       {activeTab === 'recharge' ? (
         currentStep === 0 ? (
           <View>
-            <View style={styles.formCard}>
+            <View style={[styles.formCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {/* 1. SELECT REGISTERED METER CARDS */}
               {registeredMeters.length > 0 && (
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.fieldTitle}>Select Registered Meter</Text>
+                  <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>Select Registered Meter</Text>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -429,59 +431,71 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                       return (
                         <TouchableOpacity
                           key={m.id}
-                          style={[styles.meterCardItem, isSelected && styles.meterCardItemActive]}
+                          style={[
+                            styles.meterCardItem,
+                            isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                            isSelected && [styles.meterCardItemActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                          ]}
                           onPress={() => handleSelectMeterCard(m)}
                         >
                           <Text style={{ fontSize: 18, marginBottom: 4 }}>🔥</Text>
-                          <Text numberOfLines={1} style={[styles.meterCardAlias, isSelected && styles.meterCardAliasActive]}>
+                          <Text numberOfLines={1} style={[styles.meterCardAlias, { color: colors.textPrimary }, isSelected && styles.meterCardAliasActive]}>
                             {m.alias_name || 'My Meter'}
                           </Text>
-                          <Text style={styles.meterCardNum}>{m.meter_number}</Text>
+                          <Text style={[styles.meterCardNum, { color: colors.textSecondary }]}>{m.meter_number}</Text>
                         </TouchableOpacity>
                       );
                     })}
                   </ScrollView>
-                  <Text style={styles.helpText}>Click a card to auto-fill the meter number below.</Text>
+                  <Text style={[styles.helpText, { color: colors.textMuted }]}>Click a card to auto-fill the meter number below.</Text>
                 </View>
               )}
 
               {/* 2. METER TYPE DROPDOWN (ZAMUKA VS TEKANA) */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.fieldTitle}>Meter Type</Text>
+                <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>Meter Type</Text>
                 <View style={styles.meterTypeSelectorRow}>
                   <TouchableOpacity
-                    style={[styles.meterTypeOption, meterType === 'LORA_NB' && styles.meterTypeOptionActive]}
+                    style={[
+                      styles.meterTypeOption,
+                      isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      meterType === 'LORA_NB' && [styles.meterTypeOptionActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                    ]}
                     onPress={() => setMeterType('LORA_NB')}
                   >
                     <Ionicons
                       name="flash-outline"
                       size={16}
-                      color={meterType === 'LORA_NB' ? '#ea580c' : Colors.textSecondary}
+                      color={meterType === 'LORA_NB' ? '#ea580c' : colors.textSecondary}
                       style={{ marginRight: 6 }}
                     />
                     <View>
-                      <Text style={[styles.meterTypeOptionTitle, meterType === 'LORA_NB' && styles.meterTypeTextActive]}>
+                      <Text style={[styles.meterTypeOptionTitle, { color: colors.textPrimary }, meterType === 'LORA_NB' && styles.meterTypeTextActive]}>
                         Zamuka Gas Meter
                       </Text>
-                      <Text style={styles.meterTypeOptionSub}>LoRa / NB-IoT Keypad</Text>
+                      <Text style={[styles.meterTypeOptionSub, { color: colors.textSecondary }]}>LoRa / NB-IoT Keypad</Text>
                     </View>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[styles.meterTypeOption, meterType === 'GPRS' && styles.meterTypeOptionActive]}
+                    style={[
+                      styles.meterTypeOption,
+                      isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      meterType === 'GPRS' && [styles.meterTypeOptionActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                    ]}
                     onPress={() => setMeterType('GPRS')}
                   >
                     <Ionicons
                       name="hardware-chip-outline"
                       size={16}
-                      color={meterType === 'GPRS' ? '#ea580c' : Colors.textSecondary}
+                      color={meterType === 'GPRS' ? '#ea580c' : colors.textSecondary}
                       style={{ marginRight: 6 }}
                     />
                     <View>
-                      <Text style={[styles.meterTypeOptionTitle, meterType === 'GPRS' && styles.meterTypeTextActive]}>
+                      <Text style={[styles.meterTypeOptionTitle, { color: colors.textPrimary }, meterType === 'GPRS' && styles.meterTypeTextActive]}>
                         Tekana Gas Meter
                       </Text>
-                      <Text style={styles.meterTypeOptionSub}>GPRS Remote Piped</Text>
+                      <Text style={[styles.meterTypeOptionSub, { color: colors.textSecondary }]}>GPRS Remote Piped</Text>
                     </View>
                   </TouchableOpacity>
                 </View>
@@ -489,14 +503,15 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
               {/* 3. METER NUMBER INPUT */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.fieldTitle}>
+                <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>
                   {meterType === 'GPRS' ? 'Gas Meter Number (IMEI)' : 'Meter Number'}
                 </Text>
-                <View style={styles.inputContainer}>
+                <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   <Ionicons name="flame-outline" size={18} color="#ea580c" style={{ marginRight: 8 }} />
                   <TextInput
-                    style={styles.textInput}
+                    style={[styles.textInput, { color: colors.textPrimary }]}
                     placeholder={meterType === 'GPRS' ? 'Enter IMEI number' : 'e.g. 2510170000349'}
+                    placeholderTextColor={Colors.textMuted}
                     value={meterNumber}
                     onChangeText={setMeterNumber}
                     keyboardType="numeric"
@@ -504,9 +519,9 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                 </View>
 
                 {!meterNumber && registeredMeters.length > 0 && (
-                  <View style={styles.infoAlert}>
-                    <Ionicons name="information-circle-outline" size={16} color="#0284c7" style={{ marginRight: 6 }} />
-                    <Text style={styles.infoAlertText}>Please select a registered meter from the list above.</Text>
+                  <View style={[styles.infoAlert, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+                    <Ionicons name="information-circle-outline" size={16} color={isDark ? colors.ussdText : '#0284c7'} style={{ marginRight: 6 }} />
+                    <Text style={[styles.infoAlertText, isDark && { color: colors.ussdText }]}>Please select a registered meter from the list above.</Text>
                   </View>
                 )}
               </View>
@@ -514,7 +529,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
               {/* 4. RECHARGE AMOUNT GRID (PREDEFINED PLANS FROM BACKEND) */}
               <View style={styles.sectionBlock}>
                 <View style={styles.plansHeaderRow}>
-                  <Text style={styles.fieldTitle}>Recharge Amount (RWF)</Text>
+                  <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>Recharge Amount (RWF)</Text>
                   {getEffectiveAmount() > 0 && (
                     <Text style={styles.volumeEstimateBadge}>≈ {calculateVolume()} m³ of Gas</Text>
                   )}
@@ -526,40 +541,48 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                     return (
                       <TouchableOpacity
                         key={plan.id}
-                        style={[styles.planCard, isSelected && styles.planCardActive]}
+                        style={[
+                          styles.planCard,
+                          isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                          isSelected && [styles.planCardActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                        ]}
                         onPress={() => {
                           setSelectedAmount(plan.amount);
                           setCustomAmount('');
                         }}
                       >
-                        <Text style={[styles.planAmountText, isSelected && styles.planAmountTextActive]}>
+                        <Text style={[styles.planAmountText, { color: colors.textPrimary }, isSelected && styles.planAmountTextActive]}>
                           {plan.amount.toLocaleString()} RWF
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
                 </View>
-                <Text style={styles.helpText}>Please select one of the allowed amounts above.</Text>
+                <Text style={[styles.helpText, { color: colors.textMuted }]}>Please select one of the allowed amounts above.</Text>
               </View>
 
               {/* 5. PAYMENT METHOD */}
               <View style={styles.sectionBlock}>
-                <Text style={styles.fieldTitle}>Payment Method</Text>
+                <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>Payment Method</Text>
 
                 {/* Wallet Balance */}
                 <TouchableOpacity
-                  style={[styles.payMethodRow, paymentMethod === 'wallet' && styles.payMethodRowActive]}
+                  style={[
+                    styles.payMethodRow,
+                    isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                    paymentMethod === 'wallet' && [styles.payMethodRowActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                  ]}
                   onPress={() => setPaymentMethod('wallet')}
                 >
                   <View style={styles.payMethodLeft}>
                     <Ionicons
                       name="wallet-outline"
                       size={20}
-                      color={paymentMethod === 'wallet' ? '#1d4ed8' : Colors.textSecondary}
+                      color={paymentMethod === 'wallet' ? '#1d4ed8' : colors.textSecondary}
                     />
-                    <Text style={styles.payMethodTitle}>Wallet Balance</Text>
-                    <View style={styles.tagBlue}>
-                      <Text style={styles.tagBlueText}>{walletBalance.toLocaleString()} RWF</Text>
+                    <Text style={[styles.payMethodTitle, { color: colors.textPrimary }]}>Wallet Balance</Text>
+                    <View style={[styles.tagBlue, isDark && { backgroundColor: '#1e3a5f' }]}>
+                      <Text style={[styles.tagBlueText, isDark && { color: '#93c5fd' }]}>{walletBalance.toLocaleString()} RWF</Text>
                     </View>
                   </View>
                   <View style={[styles.radioCircle, paymentMethod === 'wallet' && styles.radioCircleActive]} />
@@ -567,18 +590,22 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
                 {/* Credit Balance */}
                 <TouchableOpacity
-                  style={[styles.payMethodRow, paymentMethod === 'credit_wallet' && styles.payMethodRowActive]}
+                  style={[
+                    styles.payMethodRow,
+                    isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                    paymentMethod === 'credit_wallet' && [styles.payMethodRowActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                  ]}
                   onPress={() => setPaymentMethod('credit_wallet')}
                 >
                   <View style={styles.payMethodLeft}>
                     <Ionicons
                       name="card-outline"
                       size={20}
-                      color={paymentMethod === 'credit_wallet' ? '#be185d' : Colors.textSecondary}
+                      color={paymentMethod === 'credit_wallet' ? '#be185d' : colors.textSecondary}
                     />
-                    <Text style={styles.payMethodTitle}>Credit Balance</Text>
-                    <View style={styles.tagMagenta}>
-                      <Text style={styles.tagMagentaText}>{creditBalance.toLocaleString()} RWF</Text>
+                    <Text style={[styles.payMethodTitle, { color: colors.textPrimary }]}>Credit Balance</Text>
+                    <View style={[styles.tagMagenta, isDark && { backgroundColor: '#3b122b' }]}>
+                      <Text style={[styles.tagMagentaText, isDark && { color: '#f9a8d4' }]}>{creditBalance.toLocaleString()} RWF</Text>
                     </View>
                   </View>
                   <View style={[styles.radioCircle, paymentMethod === 'credit_wallet' && styles.radioCircleActive]} />
@@ -586,16 +613,20 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
                 {/* Mobile Money */}
                 <TouchableOpacity
-                  style={[styles.payMethodRow, paymentMethod === 'mobile_money' && styles.payMethodRowActive]}
+                  style={[
+                    styles.payMethodRow,
+                    isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                    paymentMethod === 'mobile_money' && [styles.payMethodRowActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                  ]}
                   onPress={() => setPaymentMethod('mobile_money')}
                 >
                   <View style={styles.payMethodLeft}>
                     <Ionicons
                       name="phone-portrait-outline"
                       size={20}
-                      color={paymentMethod === 'mobile_money' ? '#15803d' : Colors.textSecondary}
+                      color={paymentMethod === 'mobile_money' ? '#15803d' : colors.textSecondary}
                     />
-                    <Text style={styles.payMethodTitle}>Mobile Money</Text>
+                    <Text style={[styles.payMethodTitle, { color: colors.textPrimary }]}>Mobile Money</Text>
                   </View>
                   <View style={[styles.radioCircle, paymentMethod === 'mobile_money' && styles.radioCircleActive]} />
                 </TouchableOpacity>
@@ -603,21 +634,29 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                 {/* Network Selector if Mobile Money */}
                 {paymentMethod === 'mobile_money' && (
                   <View style={styles.networkSelectorContainer}>
-                    <Text style={styles.subFieldLabel}>Select Network:</Text>
+                    <Text style={[styles.subFieldLabel, { color: colors.textSecondary }]}>Select Network:</Text>
                     <View style={styles.networkRow}>
                       <TouchableOpacity
-                        style={[styles.networkBtn, mobileNetwork === 'mtn' && styles.networkBtnActive]}
+                        style={[
+                          styles.networkBtn,
+                          isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                          mobileNetwork === 'mtn' && [styles.networkBtnActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                        ]}
                         onPress={() => setMobileNetwork('mtn')}
                       >
-                        <Text style={[styles.networkBtnText, mobileNetwork === 'mtn' && styles.networkBtnTextActive]}>
+                        <Text style={[styles.networkBtnText, { color: colors.textSecondary }, mobileNetwork === 'mtn' && styles.networkBtnTextActive]}>
                           MTN Mobile Money
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.networkBtn, mobileNetwork === 'airtel' && styles.networkBtnActive]}
+                        style={[
+                          styles.networkBtn,
+                          isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                          mobileNetwork === 'airtel' && [styles.networkBtnActive, isDark && { backgroundColor: '#2c1810', borderColor: '#ea580c' }],
+                        ]}
                         onPress={() => setMobileNetwork('airtel')}
                       >
-                        <Text style={[styles.networkBtnText, mobileNetwork === 'airtel' && styles.networkBtnTextActive]}>
+                        <Text style={[styles.networkBtnText, { color: colors.textSecondary }, mobileNetwork === 'airtel' && styles.networkBtnTextActive]}>
                           Airtel Money
                         </Text>
                       </TouchableOpacity>
@@ -630,14 +669,15 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
               <View style={styles.sectionBlock}>
                 {paymentMethod === 'mobile_money' ? (
                   <View>
-                    <Text style={styles.fieldTitle}>
+                    <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>
                       {mobileNetwork === 'mtn' ? 'MTN' : 'Airtel'} Phone Number
                     </Text>
-                    <View style={styles.inputContainer}>
-                      <Ionicons name="call-outline" size={18} color={Colors.textSecondary} style={{ marginRight: 8 }} />
+                    <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                      <Ionicons name="call-outline" size={18} color={colors.textSecondary} style={{ marginRight: 8 }} />
                       <TextInput
-                        style={styles.textInput}
+                        style={[styles.textInput, { color: colors.textPrimary }]}
                         placeholder="e.g. 0788123456"
+                        placeholderTextColor={Colors.textMuted}
                         keyboardType="phone-pad"
                         maxLength={10}
                         value={momoPhone}
@@ -647,27 +687,28 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                   </View>
                 ) : (
                   <View>
-                    <Text style={styles.fieldTitle}>* SMS Phone Number</Text>
-                    <View style={styles.inputContainer}>
-                      <Ionicons name="chatbox-ellipses-outline" size={18} color={Colors.textSecondary} style={{ marginRight: 8 }} />
+                    <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>* SMS Phone Number</Text>
+                    <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                      <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.textSecondary} style={{ marginRight: 8 }} />
                       <TextInput
-                        style={styles.textInput}
+                        style={[styles.textInput, { color: colors.textPrimary }]}
                         placeholder="e.g. 0788123456"
+                        placeholderTextColor={Colors.textMuted}
                         keyboardType="phone-pad"
                         value={smsPhone}
                         onChangeText={setSmsPhone}
                       />
                     </View>
-                    <Text style={styles.helpText}>Enter a phone number to receive the token SMS.</Text>
+                    <Text style={[styles.helpText, { color: colors.textMuted }]}>Enter a phone number to receive the token SMS.</Text>
                   </View>
                 )}
               </View>
 
               {/* 7. RECHARGE SUMMARY CALLOUT */}
               {getEffectiveAmount() > 0 && (
-                <View style={styles.summaryCallout}>
-                  <Ionicons name="information-circle" size={18} color="#0284c7" style={{ marginRight: 8 }} />
-                  <Text style={styles.summaryCalloutText}>
+                <View style={[styles.summaryCallout, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+                  <Ionicons name="information-circle" size={18} color={isDark ? colors.ussdText : '#0284c7'} style={{ marginRight: 8 }} />
+                  <Text style={[styles.summaryCalloutText, { color: isDark ? '#e0f2fe' : '#0f172a' }]}>
                     Recharging{' '}
                     <Text style={{ fontWeight: '800' }}>
                       {meterType === 'LORA_NB' ? 'Zamuka Gas' : 'Tekana Gas'} Meter
@@ -682,7 +723,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
               {/* 8. SUBMIT BUTTON */}
               <TouchableOpacity
-                style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+                style={[styles.submitBtn, isDark && { backgroundColor: '#9a3412' }, submitting && { opacity: 0.7 }]}
                 onPress={handleSubmitRecharge}
                 disabled={submitting}
               >
@@ -695,23 +736,23 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
             </View>
 
             {/* ── HOW IT WORKS SECTION (MATCHING WEB) ── */}
-            <View style={styles.infoCard}>
+            <View style={[styles.infoCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.infoHeaderRow}>
-                <Ionicons name="help-circle-outline" size={18} color="#0f172a" style={{ marginRight: 6 }} />
-                <Text style={styles.infoCardTitle}>How It Works</Text>
+                <Ionicons name="help-circle-outline" size={18} color={colors.textPrimary} style={{ marginRight: 6 }} />
+                <Text style={[styles.infoCardTitle, { color: colors.textPrimary }]}>How It Works</Text>
               </View>
 
-              <View style={styles.infoItem}>
-                <Text style={styles.infoItemHeader}>⚡ Token-Based Prepaid</Text>
-                <Text style={styles.infoItemBody}>
+              <View style={[styles.infoItem, isDark && { borderBottomColor: colors.border }]}>
+                <Text style={[styles.infoItemHeader, { color: colors.textPrimary }]}>⚡ Token-Based Prepaid</Text>
+                <Text style={[styles.infoItemBody, { color: colors.textSecondary }]}>
                   The system generates a 20-digit STS token after payment. Enter the token into your meter keypad to load
                   gas credit.
                 </Text>
               </View>
 
               <View style={[styles.infoItem, { borderBottomWidth: 0 }]}>
-                <Text style={styles.infoItemHeader}>🔧 Piping Gas Meter</Text>
-                <Text style={styles.infoItemBody}>
+                <Text style={[styles.infoItemHeader, { color: colors.textPrimary }]}>🔧 Piping Gas Meter</Text>
+                <Text style={[styles.infoItemBody, { color: colors.textSecondary }]}>
                   The system credits your piping meter directly via the network. No token is required — credit appears
                   on your meter automatically.
                 </Text>
@@ -720,35 +761,35 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
           </View>
         ) : (
           /* Step 1: RECHARGE RESULT / RECEIPT */
-          <View style={styles.resultCard}>
+          <View style={[styles.resultCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.resultHeader}>
               <Ionicons name="checkmark-circle" size={60} color="#16a34a" />
-              <Text style={styles.resultTitle}>Recharge Successful!</Text>
-              <Text style={styles.resultSub}>Gas Meter Recharge Receipt</Text>
+              <Text style={[styles.resultTitle, { color: colors.textPrimary }]}>Recharge Successful!</Text>
+              <Text style={[styles.resultSub, { color: colors.textSecondary }]}>Gas Meter Recharge Receipt</Text>
             </View>
 
-            <View style={styles.receiptContainer}>
+            <View style={[styles.receiptContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
               <View style={styles.receiptRow}>
-                <Text style={styles.receiptLabel}>Transaction ID:</Text>
-                <Text style={styles.receiptValue}>#{rechargeResult?.transactionId}</Text>
+                <Text style={[styles.receiptLabel, { color: colors.textSecondary }]}>Transaction ID:</Text>
+                <Text style={[styles.receiptValue, { color: colors.textPrimary }]}>#{rechargeResult?.transactionId}</Text>
               </View>
               <View style={styles.receiptRow}>
-                <Text style={styles.receiptLabel}>Meter Number:</Text>
-                <Text style={styles.receiptValue}>{rechargeResult?.meterNumber}</Text>
+                <Text style={[styles.receiptLabel, { color: colors.textSecondary }]}>Meter Number:</Text>
+                <Text style={[styles.receiptValue, { color: colors.textPrimary }]}>{rechargeResult?.meterNumber}</Text>
               </View>
               <View style={styles.receiptRow}>
-                <Text style={styles.receiptLabel}>Meter Type:</Text>
-                <Text style={styles.receiptValue}>
+                <Text style={[styles.receiptLabel, { color: colors.textSecondary }]}>Meter Type:</Text>
+                <Text style={[styles.receiptValue, { color: colors.textPrimary }]}>
                   {rechargeResult?.meterType === 'TOKEN' ? 'Token-Based Prepaid' : 'Piping Gas Meter'}
                 </Text>
               </View>
               <View style={styles.receiptRow}>
-                <Text style={styles.receiptLabel}>Amount Paid:</Text>
-                <Text style={styles.receiptValue}>{rechargeResult?.amount.toLocaleString()} RWF</Text>
+                <Text style={[styles.receiptLabel, { color: colors.textSecondary }]}>Amount Paid:</Text>
+                <Text style={[styles.receiptValue, { color: colors.textPrimary }]}>{rechargeResult?.amount.toLocaleString()} RWF</Text>
               </View>
               {rechargeResult?.units !== undefined && (
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Gas Units:</Text>
+                  <Text style={[styles.receiptLabel, { color: colors.textSecondary }]}>Gas Units:</Text>
                   <Text style={[styles.receiptValue, { color: '#16a34a', fontWeight: '800' }]}>
                     {rechargeResult.units} m³
                   </Text>
@@ -757,13 +798,13 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
 
               {/* Token Block */}
               {rechargeResult?.token ? (
-                <View style={styles.receiptTokenBox}>
+                <View style={[styles.receiptTokenBox, isDark && { backgroundColor: colors.card, borderColor: '#ea580c' }]}>
                   <Text style={styles.receiptTokenLabel}>⚡ ENTER THIS TOKEN INTO YOUR METER</Text>
-                  <Text selectable={true} style={styles.receiptTokenCode}>
+                  <Text selectable={true} style={[styles.receiptTokenCode, isDark && { color: colors.textPrimary }]}>
                     {rechargeResult.token}
                   </Text>
                   <TouchableOpacity
-                    style={styles.shareBtn}
+                    style={[styles.shareBtn, isDark && { backgroundColor: colors.inputBg }]}
                     onPress={() => handleShareToken(rechargeResult.token!, rechargeResult.meterNumber)}
                   >
                     <Ionicons name="share-social-outline" size={14} color="#ea580c" style={{ marginRight: 4 }} />
@@ -771,29 +812,29 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                   </TouchableOpacity>
                 </View>
               ) : (
-                <View style={styles.receiptPipingBox}>
-                  <Text style={styles.receiptPipingLabel}>✅ PIPING METER RECHARGED</Text>
-                  <Text style={styles.receiptPipingText}>
+                <View style={[styles.receiptPipingBox, isDark && { backgroundColor: colors.primaryLight, borderColor: colors.primaryDark }]}>
+                  <Text style={[styles.receiptPipingLabel, isDark && { color: '#6ee7b7' }]}>✅ PIPING METER RECHARGED</Text>
+                  <Text style={[styles.receiptPipingText, isDark && { color: '#a7f3d0' }]}>
                     Your meter has been credited automatically. No token entry required.
                   </Text>
                 </View>
               )}
             </View>
 
-            <TouchableOpacity style={styles.doneBtn} onPress={handleResetForm}>
+            <TouchableOpacity style={[styles.doneBtn, isDark && { backgroundColor: '#9a3412' }]} onPress={handleResetForm}>
               <Text style={styles.doneBtnText}>Recharge Another Meter</Text>
             </TouchableOpacity>
           </View>
         )
       ) : (
         /* ── TAB 2: RECENT RECHARGES TABLE ── */
-        <View style={styles.historyCard}>
-          <View style={styles.historyCardHeader}>
+        <View style={[styles.historyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.historyCardHeader, isDark && { borderBottomColor: colors.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Ionicons name="time-outline" size={18} color="#0f172a" style={{ marginRight: 6 }} />
-              <Text style={styles.historyCardTitle}>Recent Recharges ({history.length})</Text>
+              <Ionicons name="time-outline" size={18} color={colors.textPrimary} style={{ marginRight: 6 }} />
+              <Text style={[styles.historyCardTitle, { color: colors.textPrimary }]}>Recent Recharges ({history.length})</Text>
             </View>
-            <TouchableOpacity onPress={handleRefresh} style={styles.refreshIconBtn}>
+            <TouchableOpacity onPress={handleRefresh} style={[styles.refreshIconBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
               <Ionicons name="refresh-outline" size={16} color="#ea580c" />
               <Text style={styles.refreshText}>Refresh</Text>
             </TouchableOpacity>
@@ -802,13 +843,13 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
           {history.length === 0 ? (
             <View style={styles.emptyHistoryBox}>
               <Ionicons name="document-text-outline" size={44} color="#94a3b8" />
-              <Text style={styles.noHistoryText}>No recharge transactions yet.</Text>
+              <Text style={[styles.noHistoryText, { color: colors.textSecondary }]}>No recharge transactions yet.</Text>
             </View>
           ) : (
             history.map((item) => (
-              <View key={item.id} style={styles.historyTableRow}>
+              <View key={item.id} style={[styles.historyTableRow, isDark && { borderBottomColor: colors.border }]}>
                 <View style={{ flex: 1.2 }}>
-                  <Text style={styles.historyDateText}>
+                  <Text style={[styles.historyDateText, { color: colors.textSecondary }]}>
                     {new Date(item.created_at).toLocaleDateString('en-US', {
                       month: 'short',
                       day: 'numeric',
@@ -817,7 +858,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                       minute: '2-digit',
                     })}
                   </Text>
-                  <Text style={styles.historyMeterNum}>{item.meter_number}</Text>
+                  <Text style={[styles.historyMeterNum, { color: colors.textPrimary }]}>{item.meter_number}</Text>
                   <View
                     style={[
                       styles.historyTypePill,
@@ -836,7 +877,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                 </View>
 
                 <View style={{ flex: 1, alignItems: 'center' }}>
-                  <Text style={styles.historyAmountText}>{item.amount.toLocaleString()} RWF</Text>
+                  <Text style={[styles.historyAmountText, { color: colors.textPrimary }]}>{item.amount.toLocaleString()} RWF</Text>
                   {item.token_value && (
                     <TouchableOpacity
                       style={styles.tokenCopyBadge}

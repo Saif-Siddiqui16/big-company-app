@@ -1,4 +1,4 @@
-export const Colors = {
+export const LightColors = {
   // Brand & Consumer Primary
   primary: '#10b981', // Emerald green from web app
   primaryDark: '#059669',
@@ -22,6 +22,7 @@ export const Colors = {
   surface: '#ffffff',
   surfaceElevated: '#ffffff',
   card: '#ffffff',
+  inputBg: '#ffffff',
   border: '#e2e8f0',
   borderLight: '#f1f5f9',
 
@@ -45,10 +46,68 @@ export const Colors = {
   ussdBlue: '#e0f2fe',
   ussdBorder: '#bae6fd',
   ussdText: '#0369a1',
-  
+
   // Shadows
   shadow: '#000000',
 };
+
+export const DarkColors: typeof LightColors = {
+  // Brand & Consumer Primary
+  primary: '#10b981',
+  primaryDark: '#059669',
+  primaryLight: '#064e3b',
+  primaryLighter: '#065f46',
+
+  // Accent & Secondary
+  accent: '#f97316',
+  accentDark: '#ea580c',
+  accentLight: '#431407',
+
+  // Wallet Gradients
+  purpleGradientStart: '#667eea',
+  purpleGradientEnd: '#764ba2',
+
+  greenGradientStart: '#10b981',
+  greenGradientEnd: '#059669',
+
+  // Neutral Colors
+  background: '#0b1120',
+  surface: '#111827',
+  surfaceElevated: '#1e293b',
+  card: '#1e293b',
+  inputBg: '#0f172a',
+  border: '#334155',
+  borderLight: '#1e293b',
+
+  // Typography
+  textPrimary: '#f8fafc',
+  textSecondary: '#cbd5e1',
+  textMuted: '#94a3b8',
+  textInverse: '#ffffff',
+
+  // Status & Feedback
+  success: '#10b981',
+  successLight: '#064e3b',
+  warning: '#f59e0b',
+  warningLight: '#451a03',
+  danger: '#ef4444',
+  dangerLight: '#450a0a',
+  info: '#3b82f6',
+  infoLight: '#172554',
+
+  // USSD & Misc
+  ussdBlue: '#0c2d48',
+  ussdBorder: '#1e4e79',
+  ussdText: '#7dd3fc',
+
+  // Shadows
+  shadow: '#000000',
+};
+
+// Backwards-compatible default export for static StyleSheets
+export const Colors = LightColors;
+
+export type ThemeColors = typeof LightColors;
 
 export const Spacing = {
   xs: 4,

@@ -10,10 +10,12 @@ import {
   Dimensions,
   Platform,
   Alert,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { BrandLogo } from './BrandLogo';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -66,6 +68,7 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
   userRole = 'Consumer',
   onLogout,
 }) => {
+  const { isDark, colors, setDarkTheme } = useTheme();
   const userInitial = (userName || 'C').charAt(0).toUpperCase();
 
   const handleLogoutPress = () => {
@@ -93,22 +96,22 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
           <View style={styles.backdrop} />
         </TouchableWithoutFeedback>
 
-        <SafeAreaView style={styles.drawerContainer}>
+        <SafeAreaView style={[styles.drawerContainer, { backgroundColor: colors.surface }]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <BrandLogo size="header" />
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={24} color={Colors.textSecondary} />
+              <Ionicons name="close" size={24} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           {/* User Card */}
-          <View style={styles.userCard}>
+          <View style={[styles.userCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{userInitial}</Text>
             </View>
             <View style={styles.userInfo}>
-              <Text style={styles.userName} numberOfLines={1}>
+              <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
                 {userName}
               </Text>
               <Text style={styles.userRole}>{userRole}</Text>
@@ -123,21 +126,36 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
               return (
                 <TouchableOpacity
                   key={item.key}
-                  style={[styles.menuItem, isActive && styles.menuItemActive]}
+                  style={[
+                    styles.menuItem,
+                    isActive && [styles.menuItemActive, isDark && { backgroundColor: colors.primaryLight }],
+                  ]}
                   activeOpacity={0.7}
                   onPress={() => {
                     onSelectMenu(item.key);
                     onClose();
                   }}
                 >
-                  <View style={[styles.iconWrapper, isActive && styles.iconWrapperActive]}>
+                  <View
+                    style={[
+                      styles.iconWrapper,
+                      { backgroundColor: isDark ? colors.surfaceElevated : '#f1f5f9' },
+                      isActive && [styles.iconWrapperActive, isDark && { backgroundColor: colors.surface }],
+                    ]}
+                  >
                     <Ionicons
                       name={item.iconName}
                       size={20}
-                      color={isActive ? Colors.primary : Colors.textSecondary}
+                      color={isActive ? (isDark ? '#34d399' : colors.primary) : colors.textSecondary}
                     />
                   </View>
-                  <Text style={[styles.menuLabel, isActive && styles.menuLabelActive]}>
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      { color: colors.textPrimary },
+                      isActive && [styles.menuLabelActive, isDark && { color: '#6ee7b7' }],
+                    ]}
+                  >
                     {item.label}
                   </Text>
                   {item.badge && (
@@ -152,18 +170,46 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
             })}
           </ScrollView>
 
-          {/* Footer Info & Logout Button */}
-          <View style={styles.footer}>
+          {/* Footer Info, Dark Theme Toggle & Logout Button */}
+          <View style={[styles.footer, { borderTopColor: colors.border }]}>
+            <View
+              style={[
+                styles.themeToggleRow,
+                { backgroundColor: colors.background, borderColor: colors.border },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons
+                  name={isDark ? 'moon' : 'sunny-outline'}
+                  size={18}
+                  color={isDark ? '#fbbf24' : '#f59e0b'}
+                  style={{ marginRight: 10 }}
+                />
+                <Text style={[styles.themeToggleLabel, { color: colors.textPrimary }]}>
+                  Dark Theme
+                </Text>
+              </View>
+              <Switch
+                value={isDark}
+                onValueChange={setDarkTheme}
+                trackColor={{ false: '#cbd5e1', true: '#059669' }}
+                thumbColor="#ffffff"
+              />
+            </View>
+
             {onLogout && (
               <TouchableOpacity
-                style={styles.logoutButton}
+                style={[
+                  styles.logoutButton,
+                  isDark && { backgroundColor: '#450a0a', borderColor: '#7f1d1d' },
+                ]}
                 onPress={handleLogoutPress}
                 activeOpacity={0.75}
               >
-                <View style={styles.logoutIconBox}>
+                <View style={[styles.logoutIconBox, isDark && { backgroundColor: '#7f1d1d' }]}>
                   <Ionicons name="log-out-outline" size={18} color="#dc2626" />
                 </View>
-                <Text style={styles.logoutText}>Log Out</Text>
+                <Text style={[styles.logoutText, isDark && { color: '#fca5a5' }]}>Log Out</Text>
               </TouchableOpacity>
             )}
 
@@ -344,5 +390,19 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontWeight: '500',
     marginLeft: 6,
+  },
+  themeToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  themeToggleLabel: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

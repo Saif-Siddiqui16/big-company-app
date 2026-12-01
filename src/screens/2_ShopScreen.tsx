@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { shopService, profileService, gasService } from '../services/apiServices';
 
 const { width } = Dimensions.get('window');
@@ -48,6 +49,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   initialRetailerId,
   onNavigateToDiscover,
 }) => {
+  const { isDark, colors } = useTheme();
   const [loading, setLoading] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -375,10 +377,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* Hero Green Gradient Header */}
-        <LinearGradient colors={['#10b981', '#059669']} style={styles.heroBanner}>
+        <LinearGradient colors={isDark ? ['#064e3b', '#065f46'] : ['#10b981', '#059669']} style={styles.heroBanner}>
           <View style={styles.heroTopRow}>
             <View>
               <Text style={styles.welcomeText}>WELCOME TO BIG SHOP</Text>
@@ -394,24 +396,24 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
             {/* Cart Pill in Hero Header */}
             <TouchableOpacity
-              style={styles.heroCartPill}
+              style={[styles.heroCartPill, isDark && { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border }]}
               activeOpacity={0.8}
               onPress={() => setCartModalVisible(true)}
             >
-              <Ionicons name="cart-outline" size={16} color="#059669" />
-              <Text style={styles.heroCartPillText}>{cartTotal.toLocaleString()} RWF</Text>
+              <Ionicons name="cart-outline" size={16} color={isDark ? '#34d399' : '#059669'} />
+              <Text style={[styles.heroCartPillText, isDark && { color: '#34d399' }]}>{cartTotal.toLocaleString()} RWF</Text>
             </TouchableOpacity>
           </View>
 
           <Text style={styles.heroTitle}>Freshness at your doorstep.</Text>
 
           {/* Search Input */}
-          <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={Colors.textMuted} style={{ marginRight: 8 }} />
+          <View style={[styles.searchBar, { backgroundColor: colors.card }]}>
+            <Ionicons name="search" size={18} color={colors.textMuted} style={{ marginRight: 8 }} />
             <TextInput
-              style={styles.searchInput}
+              style={[styles.searchInput, { color: colors.textPrimary }]}
               placeholder="Search products..."
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -430,10 +432,22 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             return (
               <TouchableOpacity
                 key={cat}
-                style={[styles.categoryPill, isActive && styles.categoryPillActive]}
+                style={[
+                  styles.categoryPill,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                  isActive && styles.categoryPillActive,
+                ]}
                 onPress={() => setActiveCategory(cat)}
               >
-                <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>{cat}</Text>
+                <Text
+                  style={[
+                    styles.categoryPillText,
+                    { color: colors.textSecondary },
+                    isActive && styles.categoryPillTextActive,
+                  ]}
+                >
+                  {cat}
+                </Text>
               </TouchableOpacity>
             );
           })}
@@ -441,12 +455,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
         {/* Read-Only Banner for unlinked retailers (matching web ShopPage) */}
         {!canBuy && initialRetailerId ? (
-          <View style={styles.readOnlyBanner}>
+          <View style={[styles.readOnlyBanner, isDark && { backgroundColor: '#2a1c08', borderColor: '#78350f' }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <Ionicons name="lock-closed-outline" size={16} color="#d46b08" style={{ marginRight: 6 }} />
-              <Text style={styles.readOnlyTitle}>Read-Only Mode - Link Required to Order</Text>
+              <Ionicons name="lock-closed-outline" size={16} color={isDark ? '#fbbf24' : '#d46b08'} style={{ marginRight: 6 }} />
+              <Text style={[styles.readOnlyTitle, isDark && { color: '#fde68a' }]}>Read-Only Mode - Link Required to Order</Text>
             </View>
-            <Text style={styles.readOnlyDesc}>
+            <Text style={[styles.readOnlyDesc, isDark && { color: '#fcd34d' }]}>
               You are viewing {activeStore?.name || 'this retailer'}&apos;s products. To place orders, you must first send a link request and wait for approval.
             </Text>
             {onNavigateToDiscover ? (
@@ -468,41 +482,51 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           <View
             style={[
               styles.activeStoreBanner,
-              !canBuy && { borderColor: '#ffd591', backgroundColor: '#fffbe6' },
+              { backgroundColor: colors.card, borderColor: isDark ? '#065f46' : '#bbf7d0' },
+              !canBuy && {
+                borderColor: isDark ? '#b45309' : '#ffd591',
+                backgroundColor: isDark ? '#451a03' : '#fffbe6',
+              },
             ]}
           >
             <View style={[styles.storeIconCircle, !canBuy && { backgroundColor: '#faad14' }]}>
               <Ionicons name="storefront" size={16} color="#ffffff" />
             </View>
             <View style={{ flex: 1, paddingRight: 8 }}>
-              <Text style={styles.activeStoreLabel}>
+              <Text style={[styles.activeStoreLabel, { color: colors.textMuted }]}>
                 {canBuy ? 'Linked - Can Order' : 'Not Linked - View Only'}
               </Text>
-              <Text style={styles.activeStoreName}>{activeStore.name}</Text>
+              <Text style={[styles.activeStoreName, { color: colors.textPrimary }]}>{activeStore.name}</Text>
               {activeStore.address ? (
-                <Text style={styles.activeStoreAddress} numberOfLines={1}>
+                <Text style={[styles.activeStoreAddress, { color: colors.textSecondary }]} numberOfLines={1}>
                   {activeStore.address}
                 </Text>
               ) : null}
             </View>
             {initialRetailerId && onNavigateToDiscover ? (
-              <TouchableOpacity style={styles.switchStoreBtn} onPress={onNavigateToDiscover}>
+              <TouchableOpacity
+                style={[styles.switchStoreBtn, { backgroundColor: isDark ? colors.inputBg : '#f1f5f9' }]}
+                onPress={onNavigateToDiscover}
+              >
                 <Text style={styles.switchStoreText}>Back to Retailers</Text>
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity style={styles.switchStoreBtn} onPress={() => setStoreModalVisible(true)}>
+              <TouchableOpacity
+                style={[styles.switchStoreBtn, { backgroundColor: isDark ? colors.inputBg : '#f1f5f9' }]}
+                onPress={() => setStoreModalVisible(true)}
+              >
                 <Text style={styles.switchStoreText}>Change Store</Text>
               </TouchableOpacity>
             )}
           </View>
         ) : (
-          <View style={styles.emptyStoreContainer}>
-            <Ionicons name="storefront-outline" size={54} color="#94a3b8" />
-            <Text style={styles.emptyStoreTitle}>Choose a Store to Begin</Text>
-            <Text style={styles.emptyStoreSub}>
-              Browse available retailers or go to 'Find & Link Retailer' to send a link request
+          <View style={[styles.emptyStoreContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Ionicons name="storefront-outline" size={54} color={colors.textMuted} />
+            <Text style={[styles.emptyStoreTitle, { color: colors.textPrimary }]}>Choose a Store to Begin</Text>
+            <Text style={[styles.emptyStoreSub, { color: colors.textSecondary }]}>
+              Browse available retailers or go to &apos;Find &amp; Link Retailer&apos; to send a link request
             </Text>
-            <TouchableOpacity style={styles.selectStoreBtn} onPress={() => setStoreModalVisible(true)}>
+            <TouchableOpacity style={[styles.selectStoreBtn, isDark && { backgroundColor: '#047857' }]} onPress={() => setStoreModalVisible(true)}>
               <Text style={styles.selectStoreBtnText}>Select a Store</Text>
             </TouchableOpacity>
           </View>
@@ -535,18 +559,18 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   : { bg: '#f1f5f9', border: '#e2e8f0', text: '#475569', label: `${stock} in stock` };
 
               return (
-                <View key={pId} style={styles.productCard}>
+                <View key={pId} style={[styles.productCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                   {imgUrl ? (
                     <Image source={{ uri: imgUrl }} style={styles.productImage} resizeMode="cover" />
                   ) : (
-                    <View style={styles.productImagePlaceholder}>
-                      <Text style={styles.productPlaceholderText}>Product</Text>
+                    <View style={[styles.productImagePlaceholder, isDark && { backgroundColor: colors.inputBg }]}>
+                      <Text style={[styles.productPlaceholderText, isDark && { color: colors.textMuted }]}>Product</Text>
                     </View>
                   )}
 
                   <View style={styles.productInfo}>
                     <View style={styles.cardMetaRow}>
-                      <Text style={styles.cardCategoryText} numberOfLines={1}>
+                      <Text style={[styles.cardCategoryText, { color: colors.textMuted }]} numberOfLines={1}>
                         {categoryName}
                       </Text>
                       <View
@@ -561,7 +585,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                       </View>
                     </View>
 
-                    <Text style={styles.productName} numberOfLines={2}>
+                    <Text style={[styles.productName, { color: colors.textPrimary }]} numberOfLines={2}>
                       {product.name || product.title || 'Product'}
                     </Text>
 
@@ -579,7 +603,10 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         </TouchableOpacity>
                       ) : qty === 0 ? (
                         <TouchableOpacity
-                          style={[styles.circleAddBtn, stock === 0 && styles.circleAddBtnDisabled]}
+                          style={[
+                            styles.circleAddBtn,
+                            stock === 0 && [styles.circleAddBtnDisabled, isDark && { backgroundColor: colors.border }],
+                          ]}
                           activeOpacity={0.8}
                           disabled={stock === 0}
                           onPress={() => handleUpdateQuantity(pId, 1)}
@@ -614,7 +641,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
       {/* Floating Bottom-Right Cart Action Button */}
       <TouchableOpacity
-        style={styles.floatingCartBtn}
+        style={[styles.floatingCartBtn, isDark && { backgroundColor: '#047857' }]}
         activeOpacity={0.85}
         onPress={() => setCartModalVisible(true)}
       >
@@ -629,11 +656,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       {/* "Select a Store" Modal */}
       <Modal visible={storeModalVisible} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
-          <View style={styles.selectStoreModalCard}>
+          <View style={[styles.selectStoreModalCard, { backgroundColor: colors.card }]}>
             <View style={styles.selectStoreHeader}>
-              <Text style={styles.selectStoreTitle}>Select a Store</Text>
+              <Text style={[styles.selectStoreTitle, { color: colors.textPrimary }]}>Select a Store</Text>
               <TouchableOpacity onPress={() => setStoreModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -645,7 +672,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               linkedStores.map((store) => (
                 <TouchableOpacity
                   key={store.id}
-                  style={styles.storeCardRow}
+                  style={[styles.storeCardRow, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
                   activeOpacity={0.7}
                   onPress={() => {
                     const chosen = {
@@ -662,12 +689,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     setStoreModalVisible(false);
                   }}
                 >
-                  <View style={styles.storeThumbSquare}>
+                  <View style={[styles.storeThumbSquare, isDark && { backgroundColor: colors.card }]}>
                     <Ionicons name="storefront" size={24} color="#94a3b8" />
                   </View>
                   <View style={styles.storeInfoCol}>
-                    <Text style={styles.modalStoreName}>{store.shopName || store.name}</Text>
-                    <Text style={styles.modalStoreAddress} numberOfLines={2}>
+                    <Text style={[styles.modalStoreName, { color: colors.textPrimary }]}>{store.shopName || store.name}</Text>
+                    <Text style={[styles.modalStoreAddress, { color: colors.textSecondary }]} numberOfLines={2}>
                       {store.address || ''}
                     </Text>
                   </View>
@@ -685,24 +712,25 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.locationModalCard}>
+          <View style={[styles.locationModalCard, { backgroundColor: colors.card }]}>
             <View style={styles.selectStoreHeader}>
-              <Text style={styles.selectStoreTitle}>Delivery Location</Text>
+              <Text style={[styles.selectStoreTitle, { color: colors.textPrimary }]}>Delivery Location</Text>
               <TouchableOpacity onPress={() => setLocationModalVisible(false)}>
-                <Ionicons name="close" size={22} color={Colors.textSecondary} />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 13, color: Colors.textSecondary, marginBottom: 14 }}>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 14 }}>
               Enter your current residential address or sector:
             </Text>
             <TextInput
-              style={styles.inputBoxSingle}
+              style={[styles.inputBoxSingle, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               value={currentLocation}
               onChangeText={setCurrentLocation}
               placeholder="e.g. Gisozi, Gasabo"
+              placeholderTextColor={Colors.textMuted}
             />
             <TouchableOpacity
-              style={styles.confirmCheckoutBtn}
+              style={[styles.confirmCheckoutBtn, isDark && { backgroundColor: '#1d4ed8' }]}
               onPress={handleSaveLocation}
             >
               <Text style={styles.confirmCheckoutText}>Save Location</Text>
@@ -717,11 +745,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.cartDrawerContainer}>
+          <View style={[styles.cartDrawerContainer, { backgroundColor: colors.card }]}>
             <View style={styles.cartHeader}>
-              <Text style={styles.cartTitle}>Your Cart</Text>
+              <Text style={[styles.cartTitle, { color: colors.textPrimary }]}>Your Cart</Text>
               <TouchableOpacity onPress={() => setCartModalVisible(false)}>
-                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -745,30 +773,30 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   const thumb = item.image || item.thumbnail;
 
                   return (
-                    <View key={id} style={styles.cartItemRow}>
+                    <View key={id} style={[styles.cartItemRow, { borderBottomColor: colors.border }]}>
                       {thumb ? (
                         <Image source={{ uri: thumb }} style={styles.cartItemThumb} />
                       ) : (
-                        <View style={[styles.cartItemThumb, { alignItems: 'center', justifyContent: 'center' }]}>
-                          <Ionicons name="cube-outline" size={20} color="#94a3b8" />
+                        <View style={[styles.cartItemThumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.inputBg }]}>
+                          <Ionicons name="cube-outline" size={20} color={colors.textMuted} />
                         </View>
                       )}
                       <View style={{ flex: 1, marginHorizontal: 10 }}>
-                        <Text style={styles.cartItemName} numberOfLines={1}>
+                        <Text style={[styles.cartItemName, { color: colors.textPrimary }]} numberOfLines={1}>
                           {item.name || item.title}
                         </Text>
-                        <Text style={styles.cartItemPrice}>{unitPrice.toLocaleString()} RWF</Text>
+                        <Text style={[styles.cartItemPrice, { color: colors.textSecondary }]}>{unitPrice.toLocaleString()} RWF</Text>
                       </View>
                       <View style={styles.cartStepperMini}>
                         <TouchableOpacity onPress={() => handleUpdateQuantity(id, -1)}>
-                          <Ionicons name="remove-outline" size={18} color={Colors.textPrimary} />
+                          <Ionicons name="remove-outline" size={18} color={colors.textPrimary} />
                         </TouchableOpacity>
-                        <Text style={{ marginHorizontal: 10, fontWeight: '700', fontSize: 13 }}>{qty}</Text>
+                        <Text style={{ marginHorizontal: 10, fontWeight: '700', fontSize: 13, color: colors.textPrimary }}>{qty}</Text>
                         <TouchableOpacity
                           onPress={() => handleUpdateQuantity(id, 1)}
                           style={qty >= availableStock ? { opacity: 0.35 } : undefined}
                         >
-                          <Ionicons name="add-outline" size={18} color={Colors.textPrimary} />
+                          <Ionicons name="add-outline" size={18} color={colors.textPrimary} />
                         </TouchableOpacity>
                         <TouchableOpacity
                           style={styles.deleteCartItemBtn}
@@ -785,13 +813,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             </ScrollView>
 
             {Object.entries(cart).length > 0 ? (
-              <View style={styles.cartFooterColumn}>
+              <View style={[styles.cartFooterColumn, { borderTopColor: colors.border }]}>
                 <View style={styles.cartTotalRow}>
-                  <Text style={styles.cartTotalLabel}>Total</Text>
-                  <Text style={styles.cartTotalValue}>{cartTotal.toLocaleString()} RWF</Text>
+                  <Text style={[styles.cartTotalLabel, { color: colors.textSecondary }]}>Total</Text>
+                  <Text style={[styles.cartTotalValue, { color: colors.textPrimary }]}>{cartTotal.toLocaleString()} RWF</Text>
                 </View>
                 <TouchableOpacity
-                  style={[styles.blueCheckoutBtn, !canBuy && { backgroundColor: Colors.textMuted }]}
+                  style={[styles.blueCheckoutBtn, isDark && { backgroundColor: '#1d4ed8' }, !canBuy && { backgroundColor: Colors.textMuted }]}
                   disabled={!canBuy}
                   onPress={handleProceedToCheckout}
                   activeOpacity={0.85}
@@ -810,11 +838,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.cartDrawerContainer}>
+          <View style={[styles.cartDrawerContainer, { backgroundColor: colors.card }]}>
             <View style={styles.cartHeader}>
-              <Text style={styles.cartTitle}>Checkout</Text>
+              <Text style={[styles.cartTitle, { color: colors.textPrimary }]}>Checkout</Text>
               <TouchableOpacity onPress={() => !submittingOrder && setCheckoutModalVisible(false)}>
-                <Ionicons name="close" size={24} color={Colors.textSecondary} />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -825,19 +853,23 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               keyboardShouldPersistTaps="always"
             >
               {/* Green Total Box */}
-              <View style={styles.checkoutTotalCard}>
-                <Text style={styles.checkoutTotalHint}>Total</Text>
+              <View style={[styles.checkoutTotalCard, isDark && { backgroundColor: '#064e3b' }]}>
+                <Text style={[styles.checkoutTotalHint, { color: colors.textSecondary }]}>Total</Text>
                 <Text style={styles.checkoutTotalAmount}>{cartTotal.toLocaleString()} RWF</Text>
               </View>
 
-              <Text style={styles.paymentSectionLabel}>Payment Method</Text>
+              <Text style={[styles.paymentSectionLabel, { color: colors.textPrimary }]}>Payment Method</Text>
 
               {/* Group 1: BIG Wallet */}
               <TouchableOpacity
                 activeOpacity={0.85}
                 style={[
                   styles.paymentGroupCard,
-                  paymentCategory === 'big_wallet' && styles.paymentGroupCardActive,
+                  { backgroundColor: colors.inputBg, borderColor: colors.border },
+                  paymentCategory === 'big_wallet' && [
+                    styles.paymentGroupCardActive,
+                    isDark && { backgroundColor: '#064e3b', borderColor: '#10b981' },
+                  ],
                 ]}
                 onPress={() => {
                   setPaymentCategory('big_wallet');
@@ -852,7 +884,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     size={18}
                     color={paymentCategory === 'big_wallet' ? '#10b981' : '#94a3b8'}
                   />
-                  <Text style={styles.paymentGroupTitle}>BIG Wallet</Text>
+                  <Text style={[styles.paymentGroupTitle, { color: colors.textPrimary }]}>BIG Wallet</Text>
                 </View>
 
                 {paymentCategory === 'big_wallet' ? (
@@ -866,7 +898,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         size={16}
                         color={paymentSubOption === 'dashboard' ? '#10b981' : '#94a3b8'}
                       />
-                      <Text style={styles.subOptionText}>Dashboard Wallet</Text>
+                      <Text style={[styles.subOptionText, { color: colors.textPrimary }]}>Dashboard Wallet</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.subOptionRow}
@@ -877,7 +909,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         size={16}
                         color={paymentSubOption === 'credit' ? '#10b981' : '#94a3b8'}
                       />
-                      <Text style={styles.subOptionText}>Credit Wallet</Text>
+                      <Text style={[styles.subOptionText, { color: colors.textPrimary }]}>Credit Wallet</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
@@ -888,7 +920,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                 activeOpacity={0.85}
                 style={[
                   styles.paymentGroupCard,
-                  paymentCategory === 'mobile_money' && styles.paymentGroupCardActive,
+                  { backgroundColor: colors.inputBg, borderColor: colors.border },
+                  paymentCategory === 'mobile_money' && [
+                    styles.paymentGroupCardActive,
+                    isDark && { backgroundColor: '#064e3b', borderColor: '#10b981' },
+                  ],
                 ]}
                 onPress={() => {
                   setPaymentCategory('mobile_money');
@@ -903,7 +939,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     size={18}
                     color={paymentCategory === 'mobile_money' ? '#10b981' : '#94a3b8'}
                   />
-                  <Text style={styles.paymentGroupTitle}>Mobile Money</Text>
+                  <Text style={[styles.paymentGroupTitle, { color: colors.textPrimary }]}>Mobile Money</Text>
                 </View>
 
                 {paymentCategory === 'mobile_money' ? (
@@ -917,7 +953,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         size={16}
                         color={paymentSubOption === 'mtn' ? '#10b981' : '#94a3b8'}
                       />
-                      <Text style={styles.subOptionText}>MTN Mobile Money</Text>
+                      <Text style={[styles.subOptionText, { color: colors.textPrimary }]}>MTN Mobile Money</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.subOptionRow}
@@ -928,7 +964,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                         size={16}
                         color={paymentSubOption === 'airtel' ? '#10b981' : '#94a3b8'}
                       />
-                      <Text style={styles.subOptionText}>Airtel Money</Text>
+                      <Text style={[styles.subOptionText, { color: colors.textPrimary }]}>Airtel Money</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
@@ -937,9 +973,12 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
               {/* Mobile Number input when Mobile Money selected */}
               {paymentCategory === 'mobile_money' ? (
                 <View style={{ marginBottom: 14 }}>
-                  <Text style={styles.paymentSectionLabel}>Mobile Number</Text>
+                  <Text style={[styles.paymentSectionLabel, { color: colors.textPrimary }]}>Mobile Number</Text>
                   <TextInput
-                    style={styles.inputBoxSingle}
+                    style={[
+                      styles.inputBoxSingle,
+                      { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary },
+                    ]}
                     placeholder="e.g., 0788123456"
                     placeholderTextColor={Colors.textMuted}
                     value={momoPhone}
@@ -952,23 +991,23 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
               {/* Gas Rewards Section (hidden for Credit Wallet, matching web) */}
               {!(paymentCategory === 'big_wallet' && paymentSubOption === 'credit') ? (
-                <View style={styles.gasRewardsCard}>
+                <View style={[styles.gasRewardsCard, isDark && { backgroundColor: colors.primaryLight, borderColor: colors.primaryDark }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-                    <Ionicons name="star" size={14} color="#389e0d" style={{ marginRight: 5 }} />
-                    <Text style={styles.gasRewardsTitle}>Earn Gas Rewards!</Text>
+                    <Ionicons name="star" size={14} color={isDark ? '#34d399' : '#389e0d'} style={{ marginRight: 5 }} />
+                    <Text style={[styles.gasRewardsTitle, isDark && { color: '#6ee7b7' }]}>Earn Gas Rewards!</Text>
                   </View>
-                  <Text style={styles.gasRewardsDesc}>
+                  <Text style={[styles.gasRewardsDesc, isDark && { color: '#a7f3d0' }]}>
                     You will receive {gasRewardShare}% of your purchase as gas units, credited to your Gas Reward Wallet.
                   </Text>
                   {gasRewardWalletId ? (
                     <>
-                      <Text style={styles.gasRewardIdLabel}>Gas Reward Wallet ID</Text>
-                      <View style={styles.gasRewardReadonlyBox}>
-                        <Ionicons name="wallet-outline" size={15} color="#6b7280" />
-                        <Text style={styles.gasRewardIdValue}>{gasRewardWalletId}</Text>
-                        <Ionicons name="lock-closed-outline" size={14} color="#9ca3af" />
+                      <Text style={[styles.gasRewardIdLabel, isDark && { color: '#a7f3d0' }]}>Gas Reward Wallet ID</Text>
+                      <View style={[styles.gasRewardReadonlyBox, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                        <Ionicons name="wallet-outline" size={15} color={colors.textSecondary} />
+                        <Text style={[styles.gasRewardIdValue, isDark && { color: colors.textPrimary }]}>{gasRewardWalletId}</Text>
+                        <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
                       </View>
-                      <Text style={styles.gasRewardHelper}>
+                      <Text style={[styles.gasRewardHelper, isDark && { color: '#a7f3d0' }]}>
                         Auto-filled from your account. This cannot be changed at checkout.
                       </Text>
                     </>
@@ -979,11 +1018,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                   )}
                 </View>
               ) : (
-                <View style={styles.noRewardsAlert}>
-                  <Ionicons name="information-circle" size={18} color="#1677ff" style={{ marginRight: 8, marginTop: 1 }} />
+                <View style={[styles.noRewardsAlert, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>
+                  <Ionicons name="information-circle" size={18} color={isDark ? '#7dd3fc' : '#1677ff'} style={{ marginRight: 8, marginTop: 1 }} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.noRewardsTitle}>No Rewards</Text>
-                    <Text style={styles.noRewardsDesc}>
+                    <Text style={[styles.noRewardsTitle, isDark && { color: '#bae6fd' }]}>No Rewards</Text>
+                    <Text style={[styles.noRewardsDesc, isDark && { color: '#7dd3fc' }]}>
                       Purchases made with Credit Wallet are not eligible for gas rewards.
                     </Text>
                   </View>
@@ -992,7 +1031,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
 
               {/* Pay Now Button */}
               <TouchableOpacity
-                style={[styles.blueCheckoutBtn, submittingOrder && { opacity: 0.65 }]}
+                style={[styles.blueCheckoutBtn, isDark && { backgroundColor: '#1d4ed8' }, submittingOrder && { opacity: 0.65 }]}
                 disabled={submittingOrder}
                 onPress={handleCheckoutSubmit}
                 activeOpacity={0.85}

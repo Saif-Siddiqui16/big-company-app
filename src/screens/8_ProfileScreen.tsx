@@ -17,6 +17,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Colors } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { profileService, authService } from '../services/apiServices';
 
 interface LinkedRetailerItem {
@@ -48,6 +49,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onNavigateToShop,
   onNavigateToWallet,
 }) => {
+  const { isDark, colors, setDarkTheme } = useTheme();
   // Mobile-first 3 Tabs: 'account' | 'activity' | 'settings'
   const [activeTab, setActiveTab] = useState<'account' | 'activity' | 'settings'>('account');
   const [loading, setLoading] = useState<boolean>(true);
@@ -303,13 +305,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#4f46e5']} />}
     >
       {/* 1. Header Hero Card (Royal Indigo/Purple Gradient matching Web) */}
-      <LinearGradient colors={['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
+      <LinearGradient colors={isDark ? ['#312e81', '#4c1d95', '#3730a3'] : ['#4f46e5', '#7c3aed', '#6366f1']} style={styles.heroCard}>
         {/* Top Profile Row: Avatar, Name & Edit Button */}
         <View style={styles.heroTopRow}>
           <View style={styles.avatarCircle}>
@@ -355,80 +357,80 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </LinearGradient>
 
       {/* 2. Live Stats 3-Column Card (Orders, Balance, Gas Rewards) */}
-      <View style={styles.statsCard}>
+      <View style={[styles.statsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <View style={styles.statCol}>
-          <Text style={styles.statValue}>{totalOrders}</Text>
-          <Text style={styles.statLabel}>Total Orders</Text>
-          <Text style={styles.statSub}>Online + Shop</Text>
+          <Text style={[styles.statValue, { color: colors.textPrimary }]}>{totalOrders}</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Total Orders</Text>
+          <Text style={[styles.statSub, { color: colors.textMuted }]}>Online + Shop</Text>
         </View>
 
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, isDark && { backgroundColor: colors.border }]} />
 
         <View style={styles.statCol}>
           <Text style={[styles.statValue, { color: '#059669' }]}>
             {walletBalance.toLocaleString()}
           </Text>
-          <Text style={styles.statLabel}>Balance (RWF)</Text>
-          <Text style={styles.statSub}>Dashboard + Credit</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Balance (RWF)</Text>
+          <Text style={[styles.statSub, { color: colors.textMuted }]}>Dashboard + Credit</Text>
         </View>
 
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, isDark && { backgroundColor: colors.border }]} />
 
         <View style={styles.statCol}>
           <Text style={[styles.statValue, { color: '#d97706' }]}>
             {gasRewards.toFixed(4)}
           </Text>
-          <Text style={styles.statLabel}>Gas Rewards</Text>
-          <Text style={styles.statSub}>Cubic Meters (M³)</Text>
+          <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Gas Rewards</Text>
+          <Text style={[styles.statSub, { color: colors.textMuted }]}>Cubic Meters (M³)</Text>
         </View>
       </View>
 
       {/* 3. Mobile Tabs: Account vs Recent Activity vs Settings */}
-      <View style={styles.tabBar}>
+      <View style={[styles.tabBar, isDark && { backgroundColor: colors.card, borderColor: colors.border }]}>
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'account' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'account' && [styles.tabBtnActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('account')}
           activeOpacity={0.8}
         >
           <Ionicons
             name="person-outline"
             size={16}
-            color={activeTab === 'account' ? '#4f46e5' : '#64748b'}
+            color={activeTab === 'account' ? '#4f46e5' : colors.textSecondary}
             style={{ marginRight: 5 }}
           />
-          <Text style={[styles.tabBtnText, activeTab === 'account' && styles.tabBtnTextActive]}>
+          <Text style={[styles.tabBtnText, { color: colors.textSecondary }, activeTab === 'account' && styles.tabBtnTextActive]}>
             Account
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'activity' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'activity' && [styles.tabBtnActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('activity')}
           activeOpacity={0.8}
         >
           <Ionicons
             name="time-outline"
             size={16}
-            color={activeTab === 'activity' ? '#4f46e5' : '#64748b'}
+            color={activeTab === 'activity' ? '#4f46e5' : colors.textSecondary}
             style={{ marginRight: 5 }}
           />
-          <Text style={[styles.tabBtnText, activeTab === 'activity' && styles.tabBtnTextActive]}>
+          <Text style={[styles.tabBtnText, { color: colors.textSecondary }, activeTab === 'activity' && styles.tabBtnTextActive]}>
             Recent Activity
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'settings' && styles.tabBtnActive]}
+          style={[styles.tabBtn, activeTab === 'settings' && [styles.tabBtnActive, isDark && { backgroundColor: colors.inputBg }]]}
           onPress={() => setActiveTab('settings')}
           activeOpacity={0.8}
         >
           <Ionicons
             name="settings-outline"
             size={16}
-            color={activeTab === 'settings' ? '#4f46e5' : '#64748b'}
+            color={activeTab === 'settings' ? '#4f46e5' : colors.textSecondary}
             style={{ marginRight: 5 }}
           />
-          <Text style={[styles.tabBtnText, activeTab === 'settings' && styles.tabBtnTextActive]}>
+          <Text style={[styles.tabBtnText, { color: colors.textSecondary }, activeTab === 'settings' && styles.tabBtnTextActive]}>
             Settings
           </Text>
         </TouchableOpacity>
@@ -438,60 +440,60 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {activeTab === 'account' && (
         <View style={styles.tabContent}>
           {/* Personal Information */}
-          <View style={styles.cardSection}>
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="person-circle-outline" size={20} color="#4f46e5" style={{ marginRight: 8 }} />
-                <Text style={styles.cardSectionTitle}>Personal Information</Text>
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>Personal Information</Text>
               </View>
               <TouchableOpacity onPress={() => setEditProfileModalVisible(true)}>
                 <Text style={styles.actionLinkText}>Edit</Text>
               </TouchableOpacity>
             </View>
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Full Name</Text>
-              <Text style={styles.infoValue}>{fullName}</Text>
+            <View style={[styles.infoRow, isDark && { borderBottomColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Full Name</Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{fullName}</Text>
             </View>
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Phone Number</Text>
-              <Text style={styles.infoValue}>{phone || 'N/A'}</Text>
+            <View style={[styles.infoRow, isDark && { borderBottomColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Phone Number</Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{phone || 'N/A'}</Text>
             </View>
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Email Address</Text>
-              <Text style={styles.infoValue}>{email || 'N/A'}</Text>
+            <View style={[styles.infoRow, isDark && { borderBottomColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Email Address</Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{email || 'N/A'}</Text>
             </View>
 
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Delivery Address</Text>
-              <Text style={styles.infoValue}>{address || 'No address saved'}</Text>
+            <View style={[styles.infoRow, isDark && { borderBottomColor: colors.border }]}>
+              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Delivery Address</Text>
+              <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{address || 'No address saved'}</Text>
             </View>
 
             {landmark ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Landmark / Gate</Text>
-                <Text style={styles.infoValue}>{landmark}</Text>
+              <View style={[styles.infoRow, isDark && { borderBottomColor: colors.border }]}>
+                <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>Landmark / Gate</Text>
+                <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{landmark}</Text>
               </View>
             ) : null}
 
             <TouchableOpacity
-              style={styles.subActionBtn}
+              style={[styles.subActionBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
               onPress={() => setEditAddressModalVisible(true)}
               activeOpacity={0.8}
             >
-              <Ionicons name="location-outline" size={16} color="#4f46e5" style={{ marginRight: 6 }} />
-              <Text style={styles.subActionBtnText}>Update Delivery Address & Landmark</Text>
+              <Ionicons name="location-outline" size={16} color={isDark ? '#818cf8' : '#4f46e5'} style={{ marginRight: 6 }} />
+              <Text style={[styles.subActionBtnText, isDark && { color: '#a5b4fc' }]}>Update Delivery Address & Landmark</Text>
             </TouchableOpacity>
           </View>
 
           {/* Primary Linked Retailer Card */}
-          <View style={styles.cardSection}>
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="storefront-outline" size={20} color="#059669" style={{ marginRight: 8 }} />
-                <Text style={styles.cardSectionTitle}>My Linked Retailer</Text>
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>My Linked Retailer</Text>
               </View>
               {onNavigateToDiscover && (
                 <TouchableOpacity onPress={onNavigateToDiscover}>
@@ -501,23 +503,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
 
             {primaryRetailer ? (
-              <View style={styles.storeCardInner}>
-                <View style={styles.storeIconWrap}>
+              <View style={[styles.storeCardInner, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <View style={[styles.storeIconWrap, isDark && { backgroundColor: colors.primaryLight }]}>
                   <Ionicons name="storefront" size={22} color="#059669" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={styles.storeNameText}>{primaryRetailer.shopName || primaryRetailer.name}</Text>
+                    <Text style={[styles.storeNameText, { color: colors.textPrimary }]}>{primaryRetailer.shopName || primaryRetailer.name}</Text>
                     <View style={styles.primaryTag}>
                       <Text style={styles.primaryTagText}>Primary</Text>
                     </View>
                   </View>
-                  <Text style={styles.storeAddressText}>
+                  <Text style={[styles.storeAddressText, { color: colors.textSecondary }]}>
                     {primaryRetailer.address || primaryRetailer.location || 'Linked store'}
                   </Text>
                   {primaryRetailer.phone ? (
-                    <Text style={styles.storePhoneText}>
-                      <Ionicons name="call-outline" size={11} color="#64748b" /> {primaryRetailer.phone}
+                    <Text style={[styles.storePhoneText, { color: colors.textSecondary }]}>
+                      <Ionicons name="call-outline" size={11} color={colors.textSecondary} /> {primaryRetailer.phone}
                     </Text>
                   ) : null}
                 </View>
@@ -525,8 +527,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             ) : (
               <View style={styles.noStoreBox}>
                 <Ionicons name="storefront-outline" size={36} color="#cbd5e1" />
-                <Text style={styles.noStoreTitle}>No Retailer Linked Yet</Text>
-                <Text style={styles.noStoreSub}>
+                <Text style={[styles.noStoreTitle, { color: colors.textPrimary }]}>No Retailer Linked Yet</Text>
+                <Text style={[styles.noStoreSub, { color: colors.textSecondary }]}>
                   Link with a local BIG store to start shopping and earning free cooking gas!
                 </Text>
               </View>
@@ -534,7 +536,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
             {primaryRetailer && onNavigateToShop && (
               <TouchableOpacity
-                style={styles.shopNowBtn}
+                style={[styles.shopNowBtn, isDark && { backgroundColor: '#047857' }]}
                 onPress={() => onNavigateToShop(primaryRetailer.id)}
                 activeOpacity={0.85}
               >
@@ -549,25 +551,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* 5. TAB 2: RECENT ACTIVITY */}
       {activeTab === 'activity' && (
         <View style={styles.tabContent}>
-          <View style={styles.cardSection}>
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="time" size={20} color="#4f46e5" style={{ marginRight: 8 }} />
-                <Text style={styles.cardSectionTitle}>Recent Account Activity</Text>
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>Recent Account Activity</Text>
               </View>
-              <Text style={styles.activityCount}>{activities.length} events</Text>
+              <Text style={[styles.activityCount, { color: colors.textSecondary }]}>{activities.length} events</Text>
             </View>
 
             {loading ? (
               <View style={styles.loadingWrap}>
                 <ActivityIndicator size="small" color="#4f46e5" />
-                <Text style={styles.loadingText}>Loading activities...</Text>
+                <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading activities...</Text>
               </View>
             ) : activities.length === 0 ? (
               <View style={styles.emptyActivityBox}>
                 <Ionicons name="time-outline" size={44} color="#cbd5e1" />
-                <Text style={styles.emptyActivityTitle}>No Recent Activity</Text>
-                <Text style={styles.emptyActivitySub}>
+                <Text style={[styles.emptyActivityTitle, { color: colors.textPrimary }]}>No Recent Activity</Text>
+                <Text style={[styles.emptyActivitySub, { color: colors.textSecondary }]}>
                   Your gas meter recharges, NFC wallet purchases, and grocery orders will appear here.
                 </Text>
               </View>
@@ -576,21 +578,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 const conf = getActivityIconAndColor(item.type, item.action);
 
                 return (
-                  <View key={idx} style={styles.activityItem}>
+                  <View key={idx} style={[styles.activityItem, isDark && { borderBottomColor: colors.border }]}>
                     <View style={[styles.activityIconBox, { backgroundColor: conf.bg }]}>
                       <Ionicons name={conf.icon} size={20} color={conf.color} />
                     </View>
 
                     <View style={styles.activityTextBox}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text style={styles.activityActionText} numberOfLines={2}>
+                        <Text style={[styles.activityActionText, { color: colors.textPrimary }]} numberOfLines={2}>
                           {item.action}
                         </Text>
                         <View style={[styles.activityBadge, { backgroundColor: conf.bg, borderColor: conf.color }]}>
                           <Text style={[styles.activityBadgeText, { color: conf.color }]}>{conf.badge}</Text>
                         </View>
                       </View>
-                      <Text style={styles.activityTimeText}>{item.time || 'Recent'}</Text>
+                      <Text style={[styles.activityTimeText, { color: colors.textMuted }]}>{item.time || 'Recent'}</Text>
                     </View>
                   </View>
                 );
@@ -603,19 +605,44 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       {/* 6. TAB 3: SETTINGS & SECURITY */}
       {activeTab === 'settings' && (
         <View style={styles.tabContent}>
-          {/* Notification Preferences */}
-          <View style={styles.cardSection}>
+          {/* Appearance / Dark Theme */}
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Ionicons name="notifications-outline" size={20} color="#9333ea" style={{ marginRight: 8 }} />
-                <Text style={styles.cardSectionTitle}>Notification Preferences</Text>
+                <Ionicons name={isDark ? 'moon' : 'sunny-outline'} size={20} color={isDark ? '#fbbf24' : '#4f46e5'} style={{ marginRight: 8 }} />
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>Appearance</Text>
               </View>
             </View>
 
             <View style={styles.prefRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.prefTitle}>Push Notifications</Text>
-                <Text style={styles.prefDesc}>Receive live order status updates and discounts</Text>
+                <Text style={[styles.prefTitle, { color: colors.textPrimary }]}>Dark Theme</Text>
+                <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>
+                  Switch between bright light screens and comfortable dark mode
+                </Text>
+              </View>
+              <Switch
+                value={isDark}
+                onValueChange={setDarkTheme}
+                trackColor={{ false: '#cbd5e1', true: '#34d399' }}
+                thumbColor={isDark ? '#10b981' : '#f8fafc'}
+              />
+            </View>
+          </View>
+
+          {/* Notification Preferences */}
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Ionicons name="notifications-outline" size={20} color="#9333ea" style={{ marginRight: 8 }} />
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>Notification Preferences</Text>
+              </View>
+            </View>
+
+            <View style={styles.prefRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={[styles.prefTitle, { color: colors.textPrimary }]}>Push Notifications</Text>
+                <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>Receive live order status updates and discounts</Text>
               </View>
               <Switch
                 value={pushNotif}
@@ -625,12 +652,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               />
             </View>
 
-            <View style={styles.prefDivider} />
+            <View style={[styles.prefDivider, isDark && { backgroundColor: colors.border }]} />
 
             <View style={styles.prefRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.prefTitle}>Email Notifications</Text>
-                <Text style={styles.prefDesc}>Receive order invoices and receipts via email</Text>
+                <Text style={[styles.prefTitle, { color: colors.textPrimary }]}>Email Notifications</Text>
+                <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>Receive order invoices and receipts via email</Text>
               </View>
               <Switch
                 value={emailNotif}
@@ -640,12 +667,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               />
             </View>
 
-            <View style={styles.prefDivider} />
+            <View style={[styles.prefDivider, isDark && { backgroundColor: colors.border }]} />
 
             <View style={styles.prefRow}>
               <View style={{ flex: 1, paddingRight: 12 }}>
-                <Text style={styles.prefTitle}>SMS Notifications</Text>
-                <Text style={styles.prefDesc}>Receive SMS tokens and essential account alerts</Text>
+                <Text style={[styles.prefTitle, { color: colors.textPrimary }]}>SMS Notifications</Text>
+                <Text style={[styles.prefDesc, { color: colors.textSecondary }]}>Receive SMS tokens and essential account alerts</Text>
               </View>
               <Switch
                 value={smsNotif}
@@ -657,53 +684,53 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
 
           {/* Security & Access */}
-          <View style={styles.cardSection}>
+          <View style={[styles.cardSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.cardHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="lock-closed-outline" size={20} color="#ea580c" style={{ marginRight: 8 }} />
-                <Text style={styles.cardSectionTitle}>Security & Access</Text>
+                <Text style={[styles.cardSectionTitle, { color: colors.textPrimary }]}>Security & Access</Text>
               </View>
             </View>
 
             <TouchableOpacity
-              style={styles.securityItemBtn}
+              style={[styles.securityItemBtn, isDark && { borderBottomColor: colors.border }]}
               onPress={() => setChangePinModalVisible(true)}
               activeOpacity={0.8}
             >
-              <View style={[styles.secIconBox, { backgroundColor: '#fff7ed' }]}>
+              <View style={[styles.secIconBox, { backgroundColor: isDark ? '#431407' : '#fff7ed' }]}>
                 <Ionicons name="key-outline" size={18} color="#ea580c" />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.secItemTitle}>Change 4-Digit Security PIN</Text>
-                <Text style={styles.secItemSub}>Used for POS orders and wallet payment verification</Text>
+                <Text style={[styles.secItemTitle, { color: colors.textPrimary }]}>Change 4-Digit Security PIN</Text>
+                <Text style={[styles.secItemSub, { color: colors.textSecondary }]}>Used for POS orders and wallet payment verification</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
             </TouchableOpacity>
 
             {onNavigateToWallet && (
               <TouchableOpacity
-                style={styles.securityItemBtn}
+                style={[styles.securityItemBtn, isDark && { borderBottomColor: colors.border }]}
                 onPress={onNavigateToWallet}
                 activeOpacity={0.8}
               >
-                <View style={[styles.secIconBox, { backgroundColor: '#ecfdf5' }]}>
+                <View style={[styles.secIconBox, { backgroundColor: isDark ? colors.primaryLight : '#ecfdf5' }]}>
                   <Ionicons name="card-outline" size={18} color="#059669" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={styles.secItemTitle}>Manage Payment Methods</Text>
-                  <Text style={styles.secItemSub}>Manage linked NFC Cards and payment wallets</Text>
+                  <Text style={[styles.secItemTitle, { color: colors.textPrimary }]}>Manage Payment Methods</Text>
+                  <Text style={[styles.secItemSub, { color: colors.textSecondary }]}>Manage linked NFC Cards and payment wallets</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
               </TouchableOpacity>
             )}
 
             <TouchableOpacity
-              style={styles.logoutFullBtn}
+              style={[styles.logoutFullBtn, isDark && { backgroundColor: '#2d1215', borderColor: '#7f1d1d' }]}
               onPress={handleLogoutPress}
               activeOpacity={0.85}
             >
-              <Ionicons name="log-out-outline" size={18} color="#dc2626" style={{ marginRight: 8 }} />
-              <Text style={styles.logoutFullBtnText}>Log Out from All Devices</Text>
+              <Ionicons name="log-out-outline" size={18} color={isDark ? '#f87171' : '#dc2626'} style={{ marginRight: 8 }} />
+              <Text style={[styles.logoutFullBtnText, isDark && { color: '#fca5a5' }]}>Log Out from All Devices</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -715,11 +742,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Personal Details</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Edit Personal Details</Text>
               <TouchableOpacity onPress={() => setEditProfileModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -729,33 +756,47 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               keyboardShouldPersistTaps="always"
               style={{ maxHeight: 420 }}
             >
-              <Text style={styles.inputLabel}>Full Name</Text>
-              <TextInput style={styles.textInput} value={editName} onChangeText={setEditName} />
-
-              <Text style={styles.inputLabel}>Phone Number (Read-only)</Text>
-              <TextInput style={[styles.textInput, styles.disabledInput]} value={phone} editable={false} />
-
-              <Text style={styles.inputLabel}>Email Address (Read-only)</Text>
-              <TextInput style={[styles.textInput, styles.disabledInput]} value={email} editable={false} />
-
-              <Text style={styles.inputLabel}>Delivery Address</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Full Name</Text>
               <TextInput
-                style={styles.textInput}
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
+                value={editName}
+                onChangeText={setEditName}
+              />
+
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Phone Number (Read-only)</Text>
+              <TextInput
+                style={[styles.textInput, styles.disabledInput, isDark && { backgroundColor: colors.background, borderColor: colors.border, color: colors.textMuted }]}
+                value={phone}
+                editable={false}
+              />
+
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Email Address (Read-only)</Text>
+              <TextInput
+                style={[styles.textInput, styles.disabledInput, isDark && { backgroundColor: colors.background, borderColor: colors.border, color: colors.textMuted }]}
+                value={email}
+                editable={false}
+              />
+
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Delivery Address</Text>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                 value={editAddressVal}
                 onChangeText={setEditAddressVal}
                 placeholder="Sector, District, City"
+                placeholderTextColor={Colors.textMuted}
               />
 
-              <Text style={styles.inputLabel}>Landmark / Gate</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Landmark / Gate</Text>
               <TextInput
-                style={styles.textInput}
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                 value={editLandmarkVal}
                 onChangeText={setEditLandmarkVal}
                 placeholder="Nearby hospital, school, or gate"
+                placeholderTextColor={Colors.textMuted}
               />
 
               <TouchableOpacity
-                style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+                style={[styles.submitModalBtn, isDark && { backgroundColor: '#3730a3' }, submitting && { opacity: 0.6 }]}
                 onPress={handleSaveProfile}
                 disabled={submitting}
                 activeOpacity={0.85}
@@ -777,32 +818,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Delivery Address</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Delivery Address</Text>
               <TouchableOpacity onPress={() => setEditAddressModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Delivery Address (Sector, District, City)</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Delivery Address (Sector, District, City)</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               value={editAddressVal}
               onChangeText={setEditAddressVal}
               placeholder="e.g. 1516, Gisozi, Gasabo"
+              placeholderTextColor={Colors.textMuted}
             />
 
-            <Text style={styles.inputLabel}>Prominent Landmark / Gate</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Prominent Landmark / Gate</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               value={editLandmarkVal}
               onChangeText={setEditLandmarkVal}
               placeholder="e.g. Near St. Joseph School"
+              placeholderTextColor={Colors.textMuted}
             />
 
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#3730a3' }, submitting && { opacity: 0.6 }]}
               onPress={handleSaveAddress}
               disabled={submitting}
               activeOpacity={0.85}
@@ -823,38 +866,40 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           style={styles.modalBackdrop}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <View style={styles.modalCard}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Change Security PIN</Text>
+              <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Change Security PIN</Text>
               <TouchableOpacity onPress={() => setChangePinModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#64748b" />
+                <Ionicons name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>New 4-Digit PIN</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>New 4-Digit PIN</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="numeric"
               maxLength={4}
               secureTextEntry
               value={newPin}
               onChangeText={setNewPin}
               placeholder="••••"
+              placeholderTextColor={Colors.textMuted}
             />
 
-            <Text style={styles.inputLabel}>Confirm New 4-Digit PIN</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Confirm New 4-Digit PIN</Text>
             <TextInput
-              style={styles.textInput}
+              style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="numeric"
               maxLength={4}
               secureTextEntry
               value={confirmPin}
               onChangeText={setConfirmPin}
               placeholder="••••"
+              placeholderTextColor={Colors.textMuted}
             />
 
             <TouchableOpacity
-              style={[styles.submitModalBtn, submitting && { opacity: 0.6 }]}
+              style={[styles.submitModalBtn, isDark && { backgroundColor: '#3730a3' }, submitting && { opacity: 0.6 }]}
               onPress={handleChangePin}
               disabled={submitting}
               activeOpacity={0.85}
