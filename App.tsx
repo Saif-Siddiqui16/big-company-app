@@ -7,7 +7,7 @@ import {
   Platform,
   ActivityIndicator,
   Animated,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -42,7 +42,8 @@ function AppContent() {
   const [rechargeMeterNumber, setRechargeMeterNumber] = useState<string | null>(null);
 
   // Bottom navigation & screen transition animations
-  const TAB_WIDTH = Dimensions.get('window').width / 5;
+  const { width: windowWidth } = useWindowDimensions();
+  const TAB_WIDTH = windowWidth / 5;
   const getBottomTabIndex = (menu: MenuKey) => {
     if (menu === 'discover-retailers') return 0;
     if (menu === 'shop') return 1;

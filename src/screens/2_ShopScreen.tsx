@@ -13,6 +13,7 @@ import {
   ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -50,6 +51,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   onNavigateToDiscover,
 }) => {
   const { isDark, colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -847,7 +849,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             </View>
 
             <ScrollView
-              style={{ maxHeight: 480 }}
+              style={{ maxHeight: Math.round(windowHeight * 0.62) }}
               showsVerticalScrollIndicator={false}
               automaticallyAdjustKeyboardInsets={true}
               keyboardShouldPersistTaps="always"

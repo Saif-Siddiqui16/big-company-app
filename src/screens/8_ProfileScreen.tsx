@@ -13,6 +13,7 @@ import {
   RefreshControl,
   Platform,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -50,6 +51,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onNavigateToWallet,
 }) => {
   const { isDark, colors, setDarkTheme } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   // Mobile-first 3 Tabs: 'account' | 'activity' | 'settings'
   const [activeTab, setActiveTab] = useState<'account' | 'activity' | 'settings'>('account');
@@ -751,7 +753,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               showsVerticalScrollIndicator={false}
               automaticallyAdjustKeyboardInsets={true}
               keyboardShouldPersistTaps="always"
-              style={{ maxHeight: 420 }}
+              style={{ maxHeight: Math.round(windowHeight * 0.56) }}
             >
               <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Full Name</Text>
               <TextInput

@@ -12,6 +12,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import * as Print from 'expo-print';
 import { Ionicons } from '@expo/vector-icons';
@@ -122,6 +123,7 @@ const getStatusBadgeStyle = (status?: string, isDark = false) => {
 
 export const MyOrdersScreen: React.FC = () => {
   const { isDark, colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'completed' | 'credit'>('all');
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -712,7 +714,7 @@ export const MyOrdersScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 480 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: Math.round(windowHeight * 0.62) }} showsVerticalScrollIndicator={false}>
               {selectedOrder ? (
                 <>
                   {/* Status & Payment Top Card */}
@@ -1038,7 +1040,7 @@ export const MyOrdersScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: Math.round(windowHeight * 0.65) }} showsVerticalScrollIndicator={false}>
               {selectedOrder ? (
                 <View style={[styles.receiptPaper, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                   {/* Receipt Header */}

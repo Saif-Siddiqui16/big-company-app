@@ -13,6 +13,7 @@ import {
   RefreshControl,
   Platform,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,6 +44,7 @@ interface RewardTransactionItem {
 
 export const RewardsScreen: React.FC = () => {
   const { isDark, colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   // Tabs: 'overview' | 'history' (matching the Web Portal)
   const [activeTab, setActiveTab] = useState<'overview' | 'history'>('overview');
   const [loading, setLoading] = useState<boolean>(true);
@@ -594,7 +596,7 @@ export const RewardsScreen: React.FC = () => {
               showsVerticalScrollIndicator={false}
               automaticallyAdjustKeyboardInsets={true}
               keyboardShouldPersistTaps="always"
-              style={{ maxHeight: 480 }}
+              style={{ maxHeight: Math.round(windowHeight * 0.62) }}
             >
               {/* Balance Alert Box */}
               <View style={[styles.balanceAlertBox, isDark && { backgroundColor: colors.ussdBlue, borderColor: colors.ussdBorder }]}>

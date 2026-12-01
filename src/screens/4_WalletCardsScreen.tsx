@@ -13,6 +13,7 @@ import {
   RefreshControl,
   Platform,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -103,6 +104,7 @@ const getStatusBadge = (status?: string, isDark = false) => {
 
 export const WalletCardsScreen: React.FC = () => {
   const { isDark, colors } = useTheme();
+  const { height: windowHeight } = useWindowDimensions();
   const [activeTab, setActiveTab] = useState<'tx' | 'loans' | 'nfc' | 'dash_ledger' | 'credit_ledger'>('tx');
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -1095,7 +1097,7 @@ export const WalletCardsScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={{ maxHeight: 450 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
+            <ScrollView style={{ maxHeight: Math.round(windowHeight * 0.6) }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
               <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
                 <Text style={{ color: '#ef4444' }}>* </Text>Select Loan to Repay:
               </Text>
