@@ -23,17 +23,72 @@ import api from '../services/apiClient';
 
 const PAGE_SIZE = 10;
 
-const TX_TYPE_CONFIG: Record<string, { bg: string; border: string; text: string; label: string }> = {
-  order_payment: { bg: '#fff1f0', border: '#ffa39e', text: '#cf1322', label: 'Purchase' },
-  gas_payment: { bg: '#fff7e6', border: '#ffd591', text: '#d46b08', label: 'Gas' },
-  top_up: { bg: '#f6ffed', border: '#b7eb8f', text: '#389e0d', label: 'Top-up' },
-  refund: { bg: '#e6fffb', border: '#87e8de', text: '#08979c', label: 'Refund' },
-  loan_disbursement: { bg: '#f9f0ff', border: '#d3adf7', text: '#531dab', label: 'Loan' },
-  credit_payment: { bg: '#e6f4ff', border: '#91caff', text: '#0958d9', label: 'Credit' },
+const getTxTypeConfig = (type?: string, isDark = false) => {
+  const t = String(type || '').toLowerCase();
+  if (isDark) {
+    switch (t) {
+      case 'order_payment':
+      case 'purchase':
+        return { bg: '#450a0a', border: '#7f1d1d', text: '#fca5a5', label: 'Purchase' };
+      case 'gas_payment':
+      case 'gas_meter_recharge':
+        return { bg: '#431407', border: '#7c2d12', text: '#fdba74', label: t === 'gas_meter_recharge' ? 'Gas Recharge' : 'Gas' };
+      case 'top_up':
+        return { bg: '#064e3b', border: '#065f46', text: '#6ee7b7', label: 'Top-up' };
+      case 'refund':
+        return { bg: '#083344', border: '#155e75', text: '#67e8f9', label: 'Refund' };
+      case 'loan_disbursement':
+        return { bg: '#2e1065', border: '#581c87', text: '#d8b4fe', label: 'Loan' };
+      case 'credit_payment':
+        return { bg: '#1e3a5f', border: '#1e40af', text: '#93c5fd', label: 'Credit' };
+      default:
+        return {
+          bg: '#0f172a',
+          border: '#334155',
+          text: '#cbd5e1',
+          label: (type || 'tx').replace(/_/g, ' '),
+        };
+    }
+  }
+  switch (t) {
+    case 'order_payment':
+    case 'purchase':
+      return { bg: '#fff1f0', border: '#ffa39e', text: '#cf1322', label: 'Purchase' };
+    case 'gas_payment':
+    case 'gas_meter_recharge':
+      return { bg: '#fff7e6', border: '#ffd591', text: '#d46b08', label: t === 'gas_meter_recharge' ? 'Gas Recharge' : 'Gas' };
+    case 'top_up':
+      return { bg: '#f6ffed', border: '#b7eb8f', text: '#389e0d', label: 'Top-up' };
+    case 'refund':
+      return { bg: '#e6fffb', border: '#87e8de', text: '#08979c', label: 'Refund' };
+    case 'loan_disbursement':
+      return { bg: '#f9f0ff', border: '#d3adf7', text: '#531dab', label: 'Loan' };
+    case 'credit_payment':
+      return { bg: '#e6f4ff', border: '#91caff', text: '#0958d9', label: 'Credit' };
+    default:
+      return {
+        bg: '#fafafa',
+        border: '#d9d9d9',
+        text: 'rgba(0,0,0,0.75)',
+        label: (type || 'tx').replace(/_/g, ' '),
+      };
+  }
 };
 
-const getStatusBadge = (status?: string) => {
+const getStatusBadge = (status?: string, isDark = false) => {
   const s = String(status || '').toLowerCase();
+  if (isDark) {
+    if (s === 'completed' || s === 'approved' || s === 'active' || s === 'paid') {
+      return { bg: '#064e3b', border: '#065f46', text: '#6ee7b7' };
+    }
+    if (s === 'pending' || s === 'submitted' || s === 'reviewing') {
+      return { bg: '#451a03', border: '#78350f', text: '#fbbf24' };
+    }
+    if (s === 'failed' || s === 'rejected' || s === 'overdue') {
+      return { bg: '#450a0a', border: '#7f1d1d', text: '#fca5a5' };
+    }
+    return { bg: '#0f172a', border: '#334155', text: '#cbd5e1' };
+  }
   if (s === 'completed' || s === 'approved' || s === 'active' || s === 'paid') {
     return { bg: '#f6ffed', border: '#b7eb8f', text: '#389e0d' };
   }
@@ -587,61 +642,112 @@ export const WalletCardsScreen: React.FC = () => {
         {/* Tabs 1, 4, 5: Transactions / Dashboard Ledger / Credit Ledger */}
         {(activeTab === 'tx' || activeTab === 'dash_ledger' || activeTab === 'credit_ledger') ? (
           <View style={styles.tableBox}>
-            <View style={[styles.tableHeaderRow, isDark && { backgroundColor: colors.inputBg, borderBottomColor: colors.border }]}>
-              <Text style={[styles.tableColTitle, { width: 72, color: colors.textSecondary }]}>Date</Text>
-              <Text style={[styles.tableColTitle, { flex: 1, paddingHorizontal: 4, color: colors.textSecondary }]}>Description</Text>
-              <Text style={[styles.tableColTitle, { width: 92, textAlign: 'right', color: colors.textSecondary }]}>Amount</Text>
-            </View>
             {loading ? (
               <ActivityIndicator size="small" color={Colors.primary} style={{ marginVertical: 24 }} />
             ) : filteredTransactions.length === 0 ? (
               <Text style={[styles.emptyListText, { color: colors.textMuted }]}>No transactions found.</Text>
             ) : (
               <>
-                {pagedTransactions.map((tx, idx) => {
-                  const amount = Number(tx.amount || 0);
-                  const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString() : 'Recent';
-                  const typeConf = TX_TYPE_CONFIG[tx.type] || {
-                    bg: '#fafafa',
-                    border: '#d9d9d9',
-                    text: 'rgba(0,0,0,0.75)',
-                    label: tx.type || 'tx',
-                  };
-                  const statusConf = getStatusBadge(tx.status);
+                <View style={{ width: '100%' }}>
+                  {/* Clean Mobile Header */}
+                  <View
+                    style={[
+                      styles.tableHeaderRow,
+                      { justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10 },
+                      isDark && { backgroundColor: colors.inputBg, borderBottomColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.tableColTitle, { color: colors.textSecondary }]}>Transaction</Text>
+                    <Text style={[styles.tableColTitle, { color: colors.textSecondary }]}>Amount / Status</Text>
+                  </View>
 
-                  return (
-                    <View key={tx.id || idx} style={[styles.tableDataRow, isDark && { borderBottomColor: colors.border }]}>
-                      <Text style={[styles.tableCellDate, { width: 72, color: colors.textSecondary }]}>{dateStr}</Text>
+                  {/* Clean Banking-Style Transaction Rows */}
+                  {pagedTransactions.map((tx, idx) => {
+                    const amount = Number(tx.amount || 0);
+                    const dateStr = tx.created_at
+                      ? new Date(tx.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })
+                      : 'Recent';
+                    const typeConf = getTxTypeConfig(tx.type, isDark);
+                    const statusConf = getStatusBadge(tx.status, isDark);
+                    const tLower = String(tx.type || '').toLowerCase();
+                    const rowIcon: keyof typeof Ionicons.glyphMap =
+                      tLower.includes('gas')
+                        ? 'flame-outline'
+                        : tLower.includes('top_up')
+                        ? 'arrow-down-circle-outline'
+                        : tLower.includes('refund')
+                        ? 'refresh-outline'
+                        : tLower.includes('loan') || tLower.includes('credit')
+                        ? 'card-outline'
+                        : 'bag-handle-outline';
 
-                      <View style={{ flex: 1, paddingHorizontal: 4 }}>
-                        <Text style={[styles.tableCellDesc, { color: colors.textPrimary }]}>{tx.description}</Text>
-                        {tx.merchant_name ? (
-                          <Text style={[styles.tableCellSub, { color: colors.textSecondary }]}>{tx.merchant_name}</Text>
-                        ) : null}
-                        <Text style={[styles.tableCellSub, { color: colors.textMuted }]}>
-                          {tx.balance_type === 'dashboard' ? 'Dashboard' : 'Credit'}
-                        </Text>
-                        <View style={styles.badgeRowInline}>
-                          <View style={[styles.smallTag, { backgroundColor: typeConf.bg, borderColor: typeConf.border }]}>
-                            <Text style={[styles.smallTagText, { color: typeConf.text }]}>{typeConf.label}</Text>
-                          </View>
-                          <View style={[styles.smallTag, { backgroundColor: statusConf.bg, borderColor: statusConf.border }]}>
-                            <Text style={[styles.smallTagText, { color: statusConf.text }]}>{tx.status}</Text>
+                    return (
+                      <View
+                        key={tx.id || idx}
+                        style={[
+                          styles.tableDataRow,
+                          { alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, gap: 12 },
+                          isDark && { borderBottomColor: colors.border },
+                        ]}
+                      >
+                        {/* Left Icon Circle */}
+                        <View
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 18,
+                            backgroundColor: typeConf.bg,
+                            borderWidth: 1,
+                            borderColor: typeConf.border,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Ionicons name={rowIcon} size={17} color={typeConf.text} />
+                        </View>
+
+                        {/* Center: Description + Date • Source • Type */}
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.tableCellDesc, { color: colors.textPrimary, fontSize: 13 }]}>
+                            {tx.description}
+                          </Text>
+                          <Text style={[styles.tableCellSub, { color: colors.textMuted, fontSize: 11, marginTop: 3 }]}>
+                            {dateStr} • {tx.balance_type === 'dashboard' ? 'Dashboard' : 'Credit'} • {typeConf.label}
+                          </Text>
+                        </View>
+
+                        {/* Right: Amount + Clean Status Dot */}
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text
+                            style={[
+                              styles.tableCellAmount,
+                              {
+                                fontSize: 13,
+                                color: amount > 0 ? (isDark ? '#4ade80' : '#16a34a') : (isDark ? '#f87171' : '#dc2626'),
+                              },
+                            ]}
+                          >
+                            {amount > 0 ? `+${amount.toLocaleString()}` : amount.toLocaleString()} RWF
+                          </Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                            <View
+                              style={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: 3,
+                                backgroundColor: statusConf.text,
+                                marginRight: 5,
+                              }}
+                            />
+                            <Text style={{ fontSize: 10.5, fontWeight: '600', color: statusConf.text, textTransform: 'capitalize' }}>
+                              {tx.status}
+                            </Text>
                           </View>
                         </View>
                       </View>
-
-                      <Text
-                        style={[
-                          styles.tableCellAmount,
-                          { width: 92, color: amount > 0 ? '#52c41a' : '#ff4d4f' },
-                        ]}
-                      >
-                        {amount > 0 ? `+${amount.toLocaleString()}` : amount.toLocaleString()} RWF
-                      </Text>
-                    </View>
-                  );
-                })}
+                    );
+                  })}
+                </View>
 
                 {filteredTransactions.length > PAGE_SIZE ? (
                   <View style={styles.paginationRow}>
@@ -799,7 +905,9 @@ export const WalletCardsScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Amount (RWF):
+            </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="number-pad"
@@ -829,7 +937,9 @@ export const WalletCardsScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Mobile Money Phone Number:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Mobile Money Phone Number:
+            </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="phone-pad"
@@ -870,7 +980,9 @@ export const WalletCardsScreen: React.FC = () => {
             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
               Available Dashboard Balance: {dashboardBalance.toLocaleString()} RWF
             </Text>
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Amount (RWF):
+            </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Minimum 100 RWF"
@@ -879,7 +991,9 @@ export const WalletCardsScreen: React.FC = () => {
               value={refundAmount}
               onChangeText={setRefundAmount}
             />
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Reason:</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Reason:
+            </Text>
             <TextInput
               style={[styles.textInput, { height: 80, textAlignVertical: 'top', backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Reason for refund"
@@ -920,7 +1034,9 @@ export const WalletCardsScreen: React.FC = () => {
             <Text style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 12 }}>
               Available Credit: {availableCredit.toLocaleString()} RWF
             </Text>
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Amount (RWF):
+            </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               placeholder="Minimum 1,000 RWF"
@@ -980,7 +1096,9 @@ export const WalletCardsScreen: React.FC = () => {
             </View>
 
             <ScrollView style={{ maxHeight: 450 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="always">
-              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Select Loan to Repay:</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>Select Loan to Repay:
+              </Text>
               {activeLoansList.map((loan) => {
                 const isSel = selectedLoan?.id === loan.id;
                 return (
@@ -1035,7 +1153,9 @@ export const WalletCardsScreen: React.FC = () => {
                 </View>
               ) : null}
 
-              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Repayment Amount (RWF):</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>Repayment Amount (RWF):
+              </Text>
               <TextInput
                 style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }, !selectedLoan && { opacity: 0.5 }]}
                 placeholder="Enter amount to repay"
@@ -1318,7 +1438,7 @@ export const WalletCardsScreen: React.FC = () => {
                   </View>
                   {(ledgerLoan.payment_schedule || []).map((item: any, idx: number) => {
                     const st = String(item.status || '').toLowerCase();
-                    const sc = getStatusBadge(st);
+                    const sc = getStatusBadge(st, isDark);
                     return (
                       <View key={item.id || idx} style={[styles.scheduleRow, isDark && { borderBottomColor: colors.border }]}>
                         <Text style={{ width: 48, fontSize: 12, fontWeight: '700', color: colors.textPrimary }}>
@@ -1374,7 +1494,9 @@ export const WalletCardsScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Payment Amount (RWF):</Text>
+            <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+              <Text style={{ color: '#ef4444' }}>* </Text>Payment Amount (RWF):
+            </Text>
             <TextInput
               style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
               keyboardType="number-pad"
@@ -1386,7 +1508,9 @@ export const WalletCardsScreen: React.FC = () => {
 
             {ledgerPayMethod === 'mobile_money' ? (
               <>
-                <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Mobile Money Number:</Text>
+                <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>
+                  <Text style={{ color: '#ef4444' }}>* </Text>Mobile Money Number:
+                </Text>
                 <TextInput
                   style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
                   keyboardType="phone-pad"

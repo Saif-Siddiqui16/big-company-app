@@ -50,6 +50,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onNavigateToWallet,
 }) => {
   const { isDark, colors, setDarkTheme } = useTheme();
+  const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
   // Mobile-first 3 Tabs: 'account' | 'activity' | 'settings'
   const [activeTab, setActiveTab] = useState<'account' | 'activity' | 'settings'>('account');
   const [loading, setLoading] = useState<boolean>(true);
@@ -272,19 +273,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   };
 
   const handleLogoutPress = () => {
-    Alert.alert('Log Out', 'Are you sure you want to log out of your BIG account?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await authService.logout();
-          } catch (e) {}
-          if (onLogout) onLogout();
-        },
-      },
-    ]);
+    setLogoutConfirmVisible(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutConfirmVisible(false);
+    try {
+      await authService.logout();
+    } catch (e) {}
+    if (onLogout) onLogout();
   };
 
   const userInitial = (fullName || 'C').charAt(0).toUpperCase();
@@ -693,7 +690,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </View>
 
             <TouchableOpacity
-              style={[styles.securityItemBtn, isDark && { borderBottomColor: colors.border }]}
+              style={[styles.securityItemBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
               onPress={() => setChangePinModalVisible(true)}
               activeOpacity={0.8}
             >
@@ -709,7 +706,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
             {onNavigateToWallet && (
               <TouchableOpacity
-                style={[styles.securityItemBtn, isDark && { borderBottomColor: colors.border }]}
+                style={[styles.securityItemBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
                 onPress={onNavigateToWallet}
                 activeOpacity={0.8}
               >
@@ -912,6 +909,79 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Themed Logout Confirmation Modal */}
+      <Modal
+        visible={logoutConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLogoutConfirmVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 340,
+              backgroundColor: colors.card,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 10,
+                }}
+              >
+                <Ionicons name="log-out-outline" size={24} color={isDark ? '#f87171' : '#dc2626'} />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: colors.textPrimary }}>Log Out</Text>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
+                Are you sure you want to log out of your BIG account?
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <TouchableOpacity
+                onPress={() => setLogoutConfirmVisible(false)}
+                activeOpacity={0.8}
+                style={{
+                  flex: 1,
+                  paddingVertical: 11,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? colors.inputBg : '#f1f5f9',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={confirmLogout}
+                activeOpacity={0.8}
+                style={{
+                  flex: 1,
+                  paddingVertical: 11,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? '#991b1b' : '#dc2626',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#ffffff' }}>Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
       </Modal>
     </ScrollView>
   );

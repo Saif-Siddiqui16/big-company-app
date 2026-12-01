@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Clipboard from 'expo-clipboard';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { rewardsService, gasService, profileService } from '../services/apiServices';
@@ -104,7 +105,6 @@ export const RewardsScreen: React.FC = () => {
           const rId = profileData.gas_reward_wallet_id || profileData.phone || profileData.phone_number || '';
           if (rId) {
             setGasRewardWalletId(rId);
-            setSendPhone((prev) => (prev ? prev : rId));
           }
         }
       } catch (e) {
@@ -159,14 +159,6 @@ export const RewardsScreen: React.FC = () => {
         const rawMeters = metersRes.data?.data || metersRes.data;
         if (Array.isArray(rawMeters)) {
           setRegisteredMeters(rawMeters);
-          if (rawMeters.length > 0 && !sendMeterNumber) {
-            const firstMeter = rawMeters[0];
-            const num = firstMeter.meterNumber || firstMeter.meter_number || '';
-            const mType = (firstMeter.type || firstMeter.meter_type || '').toUpperCase();
-            if (num) setSendMeterNumber(num);
-            if (mType.includes('GPRS')) setSendMeterType('GPRS');
-            else setSendMeterType('LORA_NB');
-          }
         }
       } catch (e) {
         console.warn('[RewardsScreen] Gas meters fetch error:', e);
@@ -200,24 +192,18 @@ export const RewardsScreen: React.FC = () => {
     }
   };
 
-  const handleCopyLink = () => {
-    setCopiedLink(true);
-    Alert.alert(
-      'Link Ready to Share',
-      `${consumerWebLink}\n\nShare this link with your friends and family to earn free gas rewards!`,
-      [
-        {
-          text: 'Share Now',
-          onPress: handleShareLink,
-        },
-        {
-          text: 'OK',
-          onPress: () => {
-            setTimeout(() => setCopiedLink(false), 2000);
-          },
-        },
-      ]
-    );
+  const handleCopyLink = async () => {
+    try {
+      await Clipboard.setStringAsync(consumerWebLink);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+      Alert.alert(
+        'Link Copied!',
+        `${consumerWebLink}\n\nCopied to your clipboard. Share it with friends and family to earn free gas rewards!`
+      );
+    } catch {
+      Alert.alert('Copy Failed', 'Could not copy link to clipboard.');
+    }
   };
 
   const handleSendToMeterSubmit = async () => {
@@ -619,7 +605,9 @@ export const RewardsScreen: React.FC = () => {
               </View>
 
               {/* Meter Type Selector */}
-              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Meter Type</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>Meter Type
+              </Text>
               <View style={styles.meterTypeRow}>
                 <TouchableOpacity
                   style={[
@@ -674,52 +662,15 @@ export const RewardsScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* Quick Select from Registered Meters (if any) */}
-              {registeredMeters.length > 0 && (
-                <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.quickSelectLabel, { color: colors.textSecondary }]}>Quick Select Registered Meter:</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.registeredChipsRow}>
-                    {registeredMeters.map((m, idx) => {
-                      const num = m.meterNumber || m.meter_number || '';
-                      const isSelected = sendMeterNumber === num;
-                      return (
-                        <TouchableOpacity
-                          key={m.id || idx}
-                          style={[
-                            styles.regMeterChip,
-                            isDark && { backgroundColor: colors.inputBg, borderColor: colors.border },
-                            isSelected && [styles.regMeterChipActive, isDark && { backgroundColor: '#1e1b4b', borderColor: '#6366f1' }],
-                          ]}
-                          onPress={() => {
-                            setSendMeterNumber(num);
-                            const mType = (m.type || m.meter_type || '').toUpperCase();
-                            if (mType.includes('GPRS')) setSendMeterType('GPRS');
-                            else setSendMeterType('LORA_NB');
-                          }}
-                        >
-                          <Ionicons
-                            name="speedometer-outline"
-                            size={14}
-                            color={isSelected ? '#4f46e5' : colors.textSecondary}
-                            style={{ marginRight: 4 }}
-                          />
-                          <Text style={[styles.regMeterChipText, { color: colors.textPrimary }, isSelected && styles.regMeterChipTextActive]}>
-                            {num}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
-
               {/* Recipient Meter Number */}
-              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Recipient Meter Number</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>Recipient Meter Number
+              </Text>
               <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="flame-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }]}
-                  placeholder="e.g. 20240001 or MTR-1002"
+                  placeholder="Enter meter number"
                   placeholderTextColor="#94a3b8"
                   value={sendMeterNumber}
                   onChangeText={setSendMeterNumber}
@@ -727,12 +678,14 @@ export const RewardsScreen: React.FC = () => {
               </View>
 
               {/* Amount in M³ */}
-              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>Amount (M³)</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>Amount (M³)
+              </Text>
               <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="speedometer-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }]}
-                  placeholder="0.1 (Step: 0.1, Min: 0.1 M³)"
+                  placeholder="0.00"
                   placeholderTextColor="#94a3b8"
                   keyboardType="decimal-pad"
                   value={sendAmount}
@@ -744,12 +697,14 @@ export const RewardsScreen: React.FC = () => {
               </Text>
 
               {/* SMS Phone Number */}
-              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>SMS Phone Number</Text>
+              <Text style={[styles.fieldLabel, { color: colors.textPrimary }]}>
+                <Text style={{ color: '#ef4444' }}>* </Text>SMS Phone Number
+              </Text>
               <View style={[styles.textInputWrap, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <Ionicons name="call-outline" size={18} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
                   style={[styles.textInput, { color: colors.textPrimary }]}
-                  placeholder="e.g. 0788799997 or +250..."
+                  placeholder="e.g. 07XXXXXXXX"
                   placeholderTextColor="#94a3b8"
                   keyboardType="phone-pad"
                   value={sendPhone}
@@ -1288,6 +1243,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#eef2ff',
   },
   meterTypeText: {
+    flex: 1,
     fontSize: 11,
     color: '#64748b',
     fontWeight: '500',

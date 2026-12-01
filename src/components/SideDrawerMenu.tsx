@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,8 @@ import {
   Platform,
   Alert,
   Switch,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,33 +72,71 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
 }) => {
   const { isDark, colors, setDarkTheme } = useTheme();
   const userInitial = (userName || 'C').charAt(0).toUpperCase();
+  const [modalVisible, setModalVisible] = useState(visible);
+  const [logoutConfirmVisible, setLogoutConfirmVisible] = useState(false);
+  const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      setModalVisible(true);
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 260,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 240,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else if (modalVisible) {
+      Animated.parallel([
+        Animated.timing(slideAnim, {
+          toValue: -DRAWER_WIDTH,
+          duration: 200,
+          easing: Easing.in(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropOpacity, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        setModalVisible(false);
+      });
+    }
+  }, [visible]);
 
   const handleLogoutPress = () => {
-    Alert.alert(
-      'Log Out',
-      'Are you sure you want to log out of your BIG account?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log Out',
-          style: 'destructive',
-          onPress: () => {
-            onClose();
-            if (onLogout) onLogout();
-          },
-        },
-      ]
-    );
+    setLogoutConfirmVisible(true);
+  };
+
+  const confirmLogout = () => {
+    setLogoutConfirmVisible(false);
+    onClose();
+    if (onLogout) onLogout();
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <>
+    <Modal visible={modalVisible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.backdrop} />
+          <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
         </TouchableWithoutFeedback>
 
-        <SafeAreaView style={[styles.drawerContainer, { backgroundColor: colors.surface }]}>
+        <Animated.View
+          style={[
+            styles.drawerContainer,
+            { backgroundColor: colors.surface, transform: [{ translateX: slideAnim }] },
+          ]}
+        >
+        <SafeAreaView style={{ flex: 1 }}>
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.border }]}>
             <BrandLogo size="header" />
@@ -139,8 +179,7 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
                   <View
                     style={[
                       styles.iconWrapper,
-                      { backgroundColor: isDark ? colors.surfaceElevated : '#f1f5f9' },
-                      isActive && [styles.iconWrapperActive, isDark && { backgroundColor: colors.surface }],
+                      isActive && styles.iconWrapperActive,
                     ]}
                   >
                     <Ionicons
@@ -219,8 +258,83 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
             </View>
           </View>
         </SafeAreaView>
+        </Animated.View>
       </View>
     </Modal>
+
+    {/* Themed Logout Confirmation Modal */}
+    <Modal
+      visible={logoutConfirmVisible}
+      transparent
+      animationType="fade"
+      onRequestClose={() => setLogoutConfirmVisible(false)}
+    >
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 340,
+            backgroundColor: colors.card,
+            borderRadius: 18,
+            padding: 20,
+            borderWidth: 1,
+            borderColor: colors.border,
+          }}
+        >
+          <View style={{ alignItems: 'center', marginBottom: 12 }}>
+            <View
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <Ionicons name="log-out-outline" size={24} color={isDark ? '#f87171' : '#dc2626'} />
+            </View>
+            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.textPrimary }}>Log Out</Text>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
+              Are you sure you want to log out of your BIG account?
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            <TouchableOpacity
+              onPress={() => setLogoutConfirmVisible(false)}
+              activeOpacity={0.8}
+              style={{
+                flex: 1,
+                paddingVertical: 11,
+                borderRadius: 10,
+                backgroundColor: isDark ? colors.inputBg : '#f1f5f9',
+                borderWidth: 1,
+                borderColor: colors.border,
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={confirmLogout}
+              activeOpacity={0.8}
+              style={{
+                flex: 1,
+                paddingVertical: 11,
+                borderRadius: 10,
+                backgroundColor: isDark ? '#991b1b' : '#dc2626',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ fontSize: 14, fontWeight: '700', color: '#ffffff' }}>Log Out</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 };
 

@@ -275,7 +275,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
       setSubmitting(true);
       const payload: any = {
         meterNumber: meterNumber.trim(),
-        meterType: meterType === 'GPRS' ? 'PIPING' : 'TOKEN',
+        meterType: 'TOKEN',
         amount: amt,
         isVendByUnit: false,
         paymentMethod: paymentMethod,
@@ -504,6 +504,7 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
               {/* 3. METER NUMBER INPUT */}
               <View style={styles.sectionBlock}>
                 <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>
+                  <Text style={{ color: '#ef4444' }}>* </Text>
                   {meterType === 'GPRS' ? 'Gas Meter Number (IMEI)' : 'Meter Number'}
                 </Text>
                 <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
@@ -687,7 +688,9 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                   </View>
                 ) : (
                   <View>
-                    <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>* SMS Phone Number</Text>
+                    <Text style={[styles.fieldTitle, { color: colors.textPrimary }]}>
+                      <Text style={{ color: '#ef4444' }}>* </Text>SMS Phone Number
+                    </Text>
                     <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                       <Ionicons name="chatbox-ellipses-outline" size={18} color={colors.textSecondary} style={{ marginRight: 8 }} />
                       <TextInput

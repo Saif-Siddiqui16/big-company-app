@@ -170,7 +170,7 @@ export const gasRechargeService = {
     provider?: string;
     isVendByUnit?: boolean;
     mobileNetwork?: string | null;
-  }) => api.post(API_ENDPOINTS.GAS_RECHARGE.INITIATE, data),
+  }) => api.post(API_ENDPOINTS.GAS_RECHARGE.INITIATE, data, { timeout: 90000 }),
 
   getHistory: (params?: { limit?: number; offset?: number; meterNumber?: string }) =>
     api.get(API_ENDPOINTS.GAS_RECHARGE.HISTORY, { params }),

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,8 @@ import {
   Text,
   Platform,
   ActivityIndicator,
+  Animated,
+  Dimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -38,6 +40,45 @@ function AppContent() {
   const [userName, setUserName] = useState('Consumer');
   const [selectedShopRetailerId, setSelectedShopRetailerId] = useState<string | null>(null);
   const [rechargeMeterNumber, setRechargeMeterNumber] = useState<string | null>(null);
+
+  // Bottom navigation & screen transition animations
+  const TAB_WIDTH = Dimensions.get('window').width / 5;
+  const getBottomTabIndex = (menu: MenuKey) => {
+    if (menu === 'discover-retailers') return 0;
+    if (menu === 'shop') return 1;
+    if (menu === 'orders') return 2;
+    if (menu === 'wallet') return 3;
+    return 4;
+  };
+  const activeTabIndex = getBottomTabIndex(activeMenu);
+  const tabIndicatorAnim = useRef(new Animated.Value(activeTabIndex)).current;
+  const tabScales = useRef([0, 1, 2, 3, 4].map((i) => new Animated.Value(i === 0 ? 1.15 : 1))).current;
+  const screenFadeAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.spring(tabIndicatorAnim, {
+      toValue: activeTabIndex,
+      useNativeDriver: true,
+      tension: 90,
+      friction: 11,
+    }).start();
+
+    tabScales.forEach((scaleVal, idx) => {
+      Animated.spring(scaleVal, {
+        toValue: idx === activeTabIndex ? 1.15 : 1,
+        useNativeDriver: true,
+        tension: 120,
+        friction: 8,
+      }).start();
+    });
+
+    screenFadeAnim.setValue(0.88);
+    Animated.timing(screenFadeAnim, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+  }, [activeMenu]);
 
   // Check saved authentication on launch
   useEffect(() => {
@@ -181,7 +222,9 @@ function AppContent() {
         />
 
         {/* Active Screen View */}
-        <View style={[styles.screenWrapper, { backgroundColor: colors.background }]}>{renderScreen()}</View>
+        <Animated.View style={[styles.screenWrapper, { backgroundColor: colors.background, opacity: screenFadeAnim }]}>
+          {renderScreen()}
+        </Animated.View>
 
         {/* Bottom Quick Navigation Bar */}
         <SafeAreaView
@@ -191,16 +234,40 @@ function AppContent() {
             { backgroundColor: colors.surface, borderTopColor: colors.border },
           ]}
         >
+          {/* Animated Top Indicator Pill */}
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: TAB_WIDTH,
+              alignItems: 'center',
+              transform: [
+                {
+                  translateX: tabIndicatorAnim.interpolate({
+                    inputRange: [0, 1, 2, 3, 4],
+                    outputRange: [0, TAB_WIDTH, TAB_WIDTH * 2, TAB_WIDTH * 3, TAB_WIDTH * 4],
+                  }),
+                },
+              ],
+            }}
+          >
+            <View style={{ width: 28, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: Colors.primary }} />
+          </Animated.View>
+
           <TouchableOpacity
             style={styles.navTabItem}
             onPress={() => setActiveMenu('discover-retailers')}
             activeOpacity={0.7}
           >
-            <Ionicons
-              name={activeMenu === 'discover-retailers' ? 'storefront' : 'storefront-outline'}
-              size={20}
-              color={activeMenu === 'discover-retailers' ? Colors.primary : Colors.textMuted}
-            />
+            <Animated.View style={{ transform: [{ scale: tabScales[0] }] }}>
+              <Ionicons
+                name={activeMenu === 'discover-retailers' ? 'storefront' : 'storefront-outline'}
+                size={20}
+                color={activeMenu === 'discover-retailers' ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
             <Text style={[styles.navTabLabel, activeMenu === 'discover-retailers' && styles.navTabLabelActive]}>
               Link
             </Text>
@@ -211,11 +278,13 @@ function AppContent() {
             onPress={() => handleNavigateToShop()}
             activeOpacity={0.7}
           >
-            <Ionicons
-              name={activeMenu === 'shop' ? 'cart' : 'cart-outline'}
-              size={20}
-              color={activeMenu === 'shop' ? Colors.primary : Colors.textMuted}
-            />
+            <Animated.View style={{ transform: [{ scale: tabScales[1] }] }}>
+              <Ionicons
+                name={activeMenu === 'shop' ? 'cart' : 'cart-outline'}
+                size={20}
+                color={activeMenu === 'shop' ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
             <Text style={[styles.navTabLabel, activeMenu === 'shop' && styles.navTabLabelActive]}>
               Shop
             </Text>
@@ -226,11 +295,13 @@ function AppContent() {
             onPress={() => setActiveMenu('orders')}
             activeOpacity={0.7}
           >
-            <Ionicons
-              name={activeMenu === 'orders' ? 'bag-handle' : 'bag-handle-outline'}
-              size={20}
-              color={activeMenu === 'orders' ? Colors.primary : Colors.textMuted}
-            />
+            <Animated.View style={{ transform: [{ scale: tabScales[2] }] }}>
+              <Ionicons
+                name={activeMenu === 'orders' ? 'bag-handle' : 'bag-handle-outline'}
+                size={20}
+                color={activeMenu === 'orders' ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
             <Text style={[styles.navTabLabel, activeMenu === 'orders' && styles.navTabLabelActive]}>
               Orders
             </Text>
@@ -241,11 +312,13 @@ function AppContent() {
             onPress={() => setActiveMenu('wallet')}
             activeOpacity={0.7}
           >
-            <Ionicons
-              name={activeMenu === 'wallet' ? 'card' : 'card-outline'}
-              size={20}
-              color={activeMenu === 'wallet' ? Colors.primary : Colors.textMuted}
-            />
+            <Animated.View style={{ transform: [{ scale: tabScales[3] }] }}>
+              <Ionicons
+                name={activeMenu === 'wallet' ? 'card' : 'card-outline'}
+                size={20}
+                color={activeMenu === 'wallet' ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
             <Text style={[styles.navTabLabel, activeMenu === 'wallet' && styles.navTabLabelActive]}>
               Wallet
             </Text>
@@ -256,11 +329,13 @@ function AppContent() {
             onPress={() => setDrawerVisible(true)}
             activeOpacity={0.7}
           >
-            <Ionicons
-              name="grid-outline"
-              size={20}
-              color={['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) ? Colors.primary : Colors.textMuted}
-            />
+            <Animated.View style={{ transform: [{ scale: tabScales[4] }] }}>
+              <Ionicons
+                name="grid-outline"
+                size={20}
+                color={['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
             <Text style={[styles.navTabLabel, ['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) && styles.navTabLabelActive]}>
               More
             </Text>

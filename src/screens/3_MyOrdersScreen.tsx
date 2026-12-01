@@ -76,8 +76,29 @@ const formatPrice = (val: number | string | undefined | null) => {
   return `${num.toLocaleString()} RWF`;
 };
 
-const getStatusBadgeStyle = (status?: string) => {
+const getStatusBadgeStyle = (status?: string, isDark = false) => {
   const s = String(status || '').toLowerCase();
+  if (isDark) {
+    switch (s) {
+      case 'pending':
+      case 'pending_payment':
+        return { bg: '#451a03', text: '#fbbf24', border: '#78350f' };
+      case 'confirmed':
+      case 'processing':
+        return { bg: '#1e3a5f', text: '#93c5fd', border: '#1e40af' };
+      case 'shipped':
+        return { bg: '#083344', text: '#67e8f9', border: '#155e75' };
+      case 'delivered':
+        return { bg: '#064e3b', text: '#6ee7b7', border: '#065f46' };
+      case 'cancelled':
+      case 'rejected':
+        return { bg: '#450a0a', text: '#fca5a5', border: '#7f1d1d' };
+      case 'completed':
+        return { bg: '#1e293b', text: '#cbd5e1', border: '#334155' };
+      default:
+        return { bg: '#1e293b', text: '#cbd5e1', border: '#334155' };
+    }
+  }
   switch (s) {
     case 'pending':
     case 'pending_payment':
@@ -457,7 +478,7 @@ export const MyOrdersScreen: React.FC = () => {
             <>
               {paginatedOrders.map((order, index) => {
                 const statusStr = String(order.status || 'pending').toLowerCase();
-                const badgeStyle = getStatusBadgeStyle(order.status);
+                const badgeStyle = getStatusBadgeStyle(order.status, isDark);
                 const orderItems = order.items || order.orderItems || [];
                 const itemCount = orderItems.length || 1;
 
@@ -473,67 +494,68 @@ export const MyOrdersScreen: React.FC = () => {
 
                 return (
                   <View key={`${order.id}-${index}`} style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                    {/* Top Row: Order Details */}
-                    <View style={styles.orderTopRow}>
-                      {/* Col 1: Order Number & Date */}
-                      <View style={styles.orderNumberCol}>
-                        <Text style={[styles.orderLabel, { color: colors.textMuted }]}>Order</Text>
-                        <Text style={[styles.orderNumber, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {/* Row 1: Order # & Date (Left) + Total & Status Badge (Right) */}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={[styles.orderLabel, { color: colors.textMuted }]}>ORDER</Text>
+                        <Text style={[styles.orderNumber, { color: colors.textPrimary, fontSize: 15 }]}>
                           {order.order_number || `ORD-${order.id}`}
                         </Text>
-                        <Text style={[styles.orderDate, { color: colors.textSecondary }]}>{formatDate(order.created_at)}</Text>
+                        <Text style={[styles.orderDate, { color: colors.textSecondary, marginTop: 2 }]}>
+                          {formatDate(order.created_at)}
+                        </Text>
                       </View>
 
-                      {/* Col 2: Retailer */}
-                      <View style={styles.retailerCol}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          <Ionicons name="storefront" size={13} color="#722ed1" style={{ marginRight: 4 }} />
-                          <Text style={[styles.orderStoreName, { color: colors.textPrimary }]} numberOfLines={1}>
-                            {order.retailer?.name || order.retailer?.shopName || 'Store'}
-                          </Text>
-                        </View>
-                        <Text style={[styles.orderItemCount, { color: colors.textSecondary }]}>{itemCount} item(s)</Text>
-                      </View>
-
-                      {/* Col 3: Status & Payment Badges */}
-                      <View style={styles.orderStatusCol}>
-                        <View style={[styles.statusBadge, { backgroundColor: badgeStyle.bg, borderColor: badgeStyle.border }]}>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={[styles.orderTotalText, { color: colors.textPrimary, fontSize: 15 }]}>
+                          {formatPrice(order.total || order.totalAmount || 0)}
+                        </Text>
+                        <View style={[styles.statusBadge, { backgroundColor: badgeStyle.bg, borderColor: badgeStyle.border, marginTop: 4 }]}>
                           <Text style={[styles.statusBadgeText, { color: badgeStyle.text }]}>
                             {statusLabels[statusStr] || statusStr.toUpperCase()}
                           </Text>
                         </View>
+                      </View>
+                    </View>
+
+                    {/* Row 2: Store + Item Count + Payment (Left) & View / Cancel Actions (Right) */}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, borderTopWidth: 1, borderTopColor: isDark ? colors.border : '#f1f5f9' }}>
+                      <View style={{ flex: 1, paddingRight: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                          <Ionicons name="storefront" size={13} color={isDark ? '#c084fc' : '#722ed1'} />
+                          <Text style={[styles.orderStoreName, { color: colors.textPrimary }]} numberOfLines={1}>
+                            {order.retailer?.name || order.retailer?.shopName || 'Store'}
+                          </Text>
+                          <Text style={[styles.orderItemCount, { color: colors.textSecondary }]}>• {itemCount} item(s)</Text>
+                        </View>
                         {Boolean(order.payment_method) ? (
-                          <View style={[styles.paymentBadge, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                          <View style={[styles.paymentBadge, { alignSelf: 'flex-start', marginTop: 5 }, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                             <Text style={[styles.paymentBadgeText, isDark && { color: colors.textSecondary }]}>{String(order.payment_method)}</Text>
                           </View>
                         ) : null}
                       </View>
 
-                      {/* Col 4: Total & Action Links (View + Cancel) */}
-                      <View style={styles.orderPriceCol}>
-                        <Text style={[styles.orderTotalText, { color: colors.textPrimary }]}>{formatPrice(order.total || order.totalAmount || 0)}</Text>
-                        <View style={styles.actionLinksRow}>
-                          <TouchableOpacity
-                            style={styles.viewLinkRow}
-                            activeOpacity={0.7}
-                            onPress={() => handleOpenDetails(order)}
-                          >
-                            <Ionicons name="eye-outline" size={13} color="#3b82f6" style={{ marginRight: 2 }} />
-                            <Text style={styles.viewLinkText}>View</Text>
-                          </TouchableOpacity>
+                      <View style={[styles.actionLinksRow, { gap: 12 }]}>
+                        <TouchableOpacity
+                          style={[styles.viewLinkRow, { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: isDark ? '#1e3a5f' : '#eff6ff' }]}
+                          activeOpacity={0.7}
+                          onPress={() => handleOpenDetails(order)}
+                        >
+                          <Ionicons name="eye-outline" size={14} color={isDark ? '#93c5fd' : '#2563eb'} style={{ marginRight: 4 }} />
+                          <Text style={[styles.viewLinkText, { color: isDark ? '#93c5fd' : '#2563eb' }]}>View</Text>
+                        </TouchableOpacity>
 
-                          {/* Cancel Button on Card Matching Web */}
-                          {canCancelOrder(order) ? (
-                            <TouchableOpacity
-                              style={styles.cancelLinkRow}
-                              activeOpacity={0.7}
-                              onPress={() => handleOpenCancel(order)}
-                            >
-                              <Ionicons name="close-circle-outline" size={13} color="#ef4444" style={{ marginRight: 2 }} />
-                              <Text style={styles.cancelLinkText}>Cancel</Text>
-                            </TouchableOpacity>
-                          ) : null}
-                        </View>
+                        {/* Cancel Button on Card Matching Web */}
+                        {canCancelOrder(order) ? (
+                          <TouchableOpacity
+                            style={[styles.cancelLinkRow, { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, backgroundColor: isDark ? '#450a0a' : '#fef2f2' }]}
+                            activeOpacity={0.7}
+                            onPress={() => handleOpenCancel(order)}
+                          >
+                            <Ionicons name="close-circle-outline" size={14} color={isDark ? '#fca5a5' : '#dc2626'} style={{ marginRight: 4 }} />
+                            <Text style={[styles.cancelLinkText, { color: isDark ? '#fca5a5' : '#dc2626' }]}>Cancel</Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
 
@@ -1744,13 +1766,17 @@ const styles = StyleSheet.create({
   infoRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 2,
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingVertical: 3,
   },
   infoLabel: {
     fontSize: 12,
     color: Colors.textSecondary,
   },
   infoValue: {
+    flex: 1,
+    textAlign: 'right',
     fontSize: 12,
     fontWeight: '700',
     color: Colors.textPrimary,
