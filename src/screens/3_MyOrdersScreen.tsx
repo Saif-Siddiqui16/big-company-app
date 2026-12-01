@@ -1222,7 +1222,7 @@ export const MyOrdersScreen: React.FC = () => {
       {/* CANCEL ORDER MODAL (Matching Web Modal & Reasons) */}
       <Modal visible={cancelModalVisible} transparent animationType="fade">
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.modalBackdrop}
         >
           <View style={[styles.cancelModalCard, { backgroundColor: colors.card }]}>
@@ -1270,7 +1270,7 @@ export const MyOrdersScreen: React.FC = () => {
 
             <Text style={[styles.inputSectionLabel, { marginTop: 12, color: colors.textPrimary }]}>Additional Notes (Optional)</Text>
             <TextInput
-              style={[styles.cancelNotesInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
+              style={[styles.cancelNotesInput, { color: colors.textPrimary }, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
               placeholder="Any additional information..."
               placeholderTextColor="#94a3b8"
               value={additionalNotes}

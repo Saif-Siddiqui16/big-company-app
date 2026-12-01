@@ -492,7 +492,7 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
       <Modal visible={topupModalVisible} transparent animationType="slide">
         <KeyboardAvoidingView
           style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>

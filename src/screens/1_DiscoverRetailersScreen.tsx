@@ -628,7 +628,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
       {/* Location Picker Modal (searchable, like web Select showSearch) */}
       <Modal visible={pickerType !== null} transparent animationType="slide" onRequestClose={() => setPickerType(null)}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
           <View style={[styles.modalContent, { maxHeight: '75%', backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
@@ -692,7 +692,7 @@ export const DiscoverRetailersScreen: React.FC<DiscoverRetailersScreenProps> = (
 
       {/* Send Link Request Modal (same content as web) */}
       <Modal visible={requestModalVisible} transparent animationType="slide" onRequestClose={() => setRequestModalVisible(false)}>
-        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior="padding">
           <View style={[styles.modalContent, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>Send Link Request</Text>

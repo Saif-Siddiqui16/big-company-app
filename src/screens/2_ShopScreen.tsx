@@ -712,7 +712,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       <Modal visible={locationModalVisible} transparent animationType="slide">
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.locationModalCard, { backgroundColor: colors.card }]}>
             <View style={styles.selectStoreHeader}>
@@ -745,7 +745,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       <Modal visible={cartModalVisible} transparent animationType="slide" onRequestClose={() => setCartModalVisible(false)}>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.cartDrawerContainer, { backgroundColor: colors.card }]}>
             <View style={styles.cartHeader}>
@@ -838,7 +838,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       <Modal visible={checkoutModalVisible} transparent animationType="slide" onRequestClose={() => { if (!submittingOrder) setCheckoutModalVisible(false); }}>
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.cartDrawerContainer, { backgroundColor: colors.card }]}>
             <View style={styles.cartHeader}>

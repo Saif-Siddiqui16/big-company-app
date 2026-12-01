@@ -739,7 +739,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <Modal visible={editProfileModalVisible} transparent animationType="slide">
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
@@ -815,7 +815,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <Modal visible={editAddressModalVisible} transparent animationType="slide">
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
@@ -863,7 +863,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       <Modal visible={changePinModalVisible} transparent animationType="slide">
         <KeyboardAvoidingView
           style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
         >
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.modalHeader}>
