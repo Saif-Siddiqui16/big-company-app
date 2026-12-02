@@ -17,7 +17,7 @@ import { Colors } from './src/theme/colors';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { CustomHeader } from './src/components/CustomHeader';
 import { SideDrawerMenu, MenuKey } from './src/components/SideDrawerMenu';
-import { profileService } from './src/services/apiServices';
+import { profileService, shopService } from './src/services/apiServices';
 import { getAuthToken, setAuthToken } from './src/services/apiClient';
 
 // Screens
@@ -38,6 +38,7 @@ function AppContent() {
   const [activeMenu, setActiveMenu] = useState<MenuKey>('discover-retailers');
   const [drawerVisible, setDrawerVisible] = useState(false);
   const [userName, setUserName] = useState('Consumer');
+  const [cartCount, setCartCount] = useState(0);
   const [selectedShopRetailerId, setSelectedShopRetailerId] = useState<string | null>(null);
   const [rechargeMeterNumber, setRechargeMeterNumber] = useState<string | null>(null);
 
@@ -137,8 +138,22 @@ function AppContent() {
   const handleLogout = async () => {
     await setAuthToken(null);
     setIsAuthenticated(false);
+    setCartCount(0);
     setActiveMenu('discover-retailers');
   };
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    shopService
+      .getCart()
+      .then((res) => {
+        if (res.data?.success && Array.isArray(res.data.items)) {
+          const total = res.data.items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
+          setCartCount(total);
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated, activeMenu]);
 
   // Splash Loading
   if (checkingAuth) {
@@ -181,6 +196,7 @@ function AppContent() {
             initialRetailerId={selectedShopRetailerId}
             onNavigateToOrders={() => setActiveMenu('orders')}
             onNavigateToDiscover={() => setActiveMenu('discover-retailers')}
+            onCartCountChange={setCartCount}
           />
         );
       case 'orders':
@@ -217,7 +233,7 @@ function AppContent() {
           userName={userName}
           userRole="Consumer"
           onOpenDrawer={() => setDrawerVisible(true)}
-          cartCount={0}
+          cartCount={cartCount}
           onOpenCart={() => handleNavigateToShop()}
           onOpenProfile={() => setActiveMenu('profile')}
         />

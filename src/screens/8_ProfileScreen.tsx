@@ -14,6 +14,7 @@ import {
   Platform,
   KeyboardAvoidingView,
   useWindowDimensions,
+  Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -722,6 +723,36 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 <Ionicons name="chevron-forward" size={18} color="#94a3b8" />
               </TouchableOpacity>
             )}
+
+            <TouchableOpacity
+              style={[styles.securityItemBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+              onPress={() => Linking.openURL('https://big.co.rw/privacy-policy')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.secIconBox, { backgroundColor: isDark ? colors.primaryLight : '#eff6ff' }]}>
+                <Ionicons name="shield-checkmark-outline" size={18} color="#2563eb" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[styles.secItemTitle, { color: colors.textPrimary }]}>Privacy Policy</Text>
+                <Text style={[styles.secItemSub, { color: colors.textSecondary }]}>View how we collect and protect your data</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color="#94a3b8" />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.securityItemBtn, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}
+              onPress={() => Linking.openURL('https://big.co.rw/terms-of-service')}
+              activeOpacity={0.8}
+            >
+              <View style={[styles.secIconBox, { backgroundColor: isDark ? colors.primaryLight : '#eff6ff' }]}>
+                <Ionicons name="document-text-outline" size={18} color="#2563eb" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={[styles.secItemTitle, { color: colors.textPrimary }]}>Terms of Service</Text>
+                <Text style={[styles.secItemSub, { color: colors.textSecondary }]}>Review terms governing BIG platform use</Text>
+              </View>
+              <Ionicons name="open-outline" size={18} color="#94a3b8" />
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.logoutFullBtn, isDark && { backgroundColor: '#2d1215', borderColor: '#7f1d1d' }]}

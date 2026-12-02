@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -63,6 +64,11 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
 
   // Safety Checking state per meter
   const [safetyCheckingMeterId, setSafetyCheckingMeterId] = useState<string | number | null>(null);
+
+  // Tabs & Recent Top-ups Pagination (5 per page, matching web)
+  const [activeTab, setActiveTab] = useState<'meters' | 'recent'>('meters');
+  const [recentPage, setRecentPage] = useState<number>(1);
+  const RECENT_PAGE_SIZE = 5;
 
   // Modals
   const [topupModalVisible, setTopupModalVisible] = useState<boolean>(false);
@@ -335,16 +341,74 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
         </View>
       </LinearGradient>
 
-      {/* Section Header */}
-      <View style={styles.sectionHeaderRow}>
-        <View style={styles.sectionTitleWithBadge}>
-          <Ionicons name="water-outline" size={20} color="#ea580c" style={{ marginRight: 6 }} />
-          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>My Gas Meters</Text>
-          <View style={styles.meterCountBadge}>
-            <Text style={styles.meterCountText}>{meters.length}</Text>
-          </View>
-        </View>
+      {/* Theme-aware Tab Switcher: My Gas Meters | Recent Top-ups */}
+      <View
+        style={[
+          styles.gasTabBar,
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        <TouchableOpacity
+          style={[
+            styles.gasTabBtn,
+            activeTab === 'meters' && (isDark ? styles.gasTabBtnActiveDark : styles.gasTabBtnActiveLight),
+          ]}
+          onPress={() => setActiveTab('meters')}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="water-outline"
+            size={15}
+            color={activeTab === 'meters' ? '#ffffff' : colors.textSecondary}
+            style={{ marginRight: 6 }}
+          />
+          <Text
+            style={[
+              styles.gasTabText,
+              { color: activeTab === 'meters' ? '#ffffff' : colors.textSecondary },
+            ]}
+          >
+            My Meters ({meters.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.gasTabBtn,
+            activeTab === 'recent' && (isDark ? styles.gasTabBtnActiveDark : styles.gasTabBtnActiveLight),
+          ]}
+          onPress={() => setActiveTab('recent')}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="time-outline"
+            size={15}
+            color={activeTab === 'recent' ? '#ffffff' : colors.textSecondary}
+            style={{ marginRight: 6 }}
+          />
+          <Text
+            style={[
+              styles.gasTabText,
+              { color: activeTab === 'recent' ? '#ffffff' : colors.textSecondary },
+            ]}
+          >
+            Recent Top-ups ({history.length})
+          </Text>
+        </TouchableOpacity>
       </View>
+
+      {activeTab === 'meters' ? (
+        <>
+          {/* Section Header */}
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWithBadge}>
+              <Ionicons name="water-outline" size={20} color="#ea580c" style={{ marginRight: 6 }} />
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>My Gas Meters</Text>
+              <View style={styles.meterCountBadge}>
+                <Text style={styles.meterCountText}>{meters.length}</Text>
+              </View>
+            </View>
+          </View>
 
       {/* Meter Cards List */}
       {loading ? (
@@ -484,6 +548,220 @@ export const GasTopupScreen: React.FC<GasTopupScreenProps> = ({ onBuyGas }) => {
             </LinearGradient>
           );
         })
+      )}
+        </>
+      ) : (
+        <View style={styles.recentSectionWrap}>
+          {/* Section Header */}
+          <View style={styles.sectionHeaderRow}>
+            <View style={styles.sectionTitleWithBadge}>
+              <Ionicons name="time-outline" size={20} color="#ea580c" style={{ marginRight: 6 }} />
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Recent Top-ups</Text>
+              <View style={styles.meterCountBadge}>
+                <Text style={styles.meterCountText}>{history.length}</Text>
+              </View>
+            </View>
+          </View>
+
+          {loading ? (
+            <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color="#ea580c" />
+              <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Loading recent top-ups...</Text>
+            </View>
+          ) : history.length === 0 ? (
+            <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.emptyIconCircle, isDark && { backgroundColor: '#2c1810' }]}>
+                <Ionicons name="receipt-outline" size={40} color="#f97316" />
+              </View>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No Recent Top-ups</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+                Your gas meter top-up transactions will appear here once you purchase gas.
+              </Text>
+            </View>
+          ) : (
+            (() => {
+              const totalPages = Math.max(1, Math.ceil(history.length / RECENT_PAGE_SIZE));
+              const safePage = Math.min(recentPage, totalPages);
+              const startIdx = (safePage - 1) * RECENT_PAGE_SIZE;
+              const pageItems = history.slice(startIdx, startIdx + RECENT_PAGE_SIZE);
+
+              // Build compact page number list (up to 5 visible numbers)
+              const pageNumbers: number[] = [];
+              let startPage = Math.max(1, safePage - 2);
+              let endPage = Math.min(totalPages, startPage + 4);
+              if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+              }
+              for (let p = startPage; p <= endPage; p++) {
+                pageNumbers.push(p);
+              }
+
+              return (
+                <>
+                  {pageItems.map((item) => {
+                    const formattedDate = item.created_at
+                      ? new Date(item.created_at).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : 'N/A';
+
+                    return (
+                      <View
+                        key={String(item.id)}
+                        style={[
+                          styles.recentTopupCard,
+                          { backgroundColor: colors.card, borderColor: colors.border },
+                        ]}
+                      >
+                        <View style={styles.recentTopRow}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.recentDateText, { color: colors.textSecondary }]}>
+                              {formattedDate}
+                            </Text>
+                            <Text style={[styles.recentMeterAlias, { color: colors.textPrimary }]}>
+                              {item.meter_alias || 'Unknown'}
+                            </Text>
+                            <Text style={[styles.recentMeterNumber, { color: colors.textSecondary }]}>
+                              {item.meter_number}
+                            </Text>
+                          </View>
+
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={[styles.recentAmountText, { color: isDark ? '#fb923c' : '#ea580c' }]}>
+                              {item.amount.toLocaleString()} RWF
+                            </Text>
+                            <Text style={[styles.recentUnitsText, { color: isDark ? '#4ade80' : '#16a34a' }]}>
+                              {item.units.toFixed(2)} m³
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={[styles.recentBottomRow, { borderTopColor: colors.border }]}>
+                          <View
+                            style={[
+                              styles.recentMethodBadge,
+                              {
+                                backgroundColor: isDark ? '#1e293b' : '#eff6ff',
+                                borderColor: isDark ? '#334155' : '#bfdbfe',
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.recentMethodText,
+                                { color: isDark ? '#60a5fa' : '#2563eb' },
+                              ]}
+                            >
+                              {item.payment_method || 'Wallet'}
+                            </Text>
+                          </View>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.recentTokenBtn,
+                              {
+                                backgroundColor: isDark ? colors.inputBg : '#f8fafc',
+                                borderColor: colors.border,
+                              },
+                            ]}
+                            onPress={async () => {
+                              const tokenText = item.token_value || 'N/A';
+                              await Clipboard.setStringAsync(tokenText);
+                              Alert.alert('Copied', 'Token copied to clipboard!');
+                            }}
+                            activeOpacity={0.75}
+                          >
+                            <Ionicons
+                              name="copy-outline"
+                              size={13}
+                              color={colors.textPrimary}
+                              style={{ marginRight: 5 }}
+                            />
+                            <Text style={[styles.recentTokenBtnText, { color: colors.textPrimary }]}>
+                              Copy
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    );
+                  })}
+
+                  {/* Pagination Footer matching Web (5 items/page) */}
+                  <View
+                    style={[
+                      styles.paginationContainer,
+                      { backgroundColor: colors.card, borderColor: colors.border },
+                    ]}
+                  >
+                    <Text style={[styles.paginationTotalText, { color: colors.textSecondary }]}>
+                      {history.length} top-ups
+                    </Text>
+
+                    <View style={styles.paginationControls}>
+                      <TouchableOpacity
+                        style={[
+                          styles.pageArrowBtn,
+                          { borderColor: colors.border, backgroundColor: isDark ? colors.inputBg : '#ffffff' },
+                          safePage <= 1 && { opacity: 0.4 },
+                        ]}
+                        disabled={safePage <= 1}
+                        onPress={() => setRecentPage((p) => Math.max(1, p - 1))}
+                      >
+                        <Ionicons name="chevron-back" size={15} color={colors.textPrimary} />
+                      </TouchableOpacity>
+
+                      {pageNumbers.map((pageNum) => {
+                        const isActive = pageNum === safePage;
+                        return (
+                          <TouchableOpacity
+                            key={pageNum}
+                            style={[
+                              styles.pageNumberBtn,
+                              {
+                                borderColor: isActive ? '#ea580c' : colors.border,
+                                backgroundColor: isActive
+                                  ? '#ea580c'
+                                  : isDark
+                                    ? colors.inputBg
+                                    : '#ffffff',
+                              },
+                            ]}
+                            onPress={() => setRecentPage(pageNum)}
+                          >
+                            <Text
+                              style={[
+                                styles.pageNumberText,
+                                { color: isActive ? '#ffffff' : colors.textPrimary },
+                              ]}
+                            >
+                              {pageNum}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+
+                      <TouchableOpacity
+                        style={[
+                          styles.pageArrowBtn,
+                          { borderColor: colors.border, backgroundColor: isDark ? colors.inputBg : '#ffffff' },
+                          safePage >= totalPages && { opacity: 0.4 },
+                        ]}
+                        disabled={safePage >= totalPages}
+                        onPress={() => setRecentPage((p) => Math.min(totalPages, p + 1))}
+                      >
+                        <Ionicons name="chevron-forward" size={15} color={colors.textPrimary} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </>
+              );
+            })()
+          )}
+        </View>
       )}
 
       {/* ========================================================
@@ -1490,5 +1768,141 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.textPrimary,
+  },
+  gasTabBar: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 6,
+  },
+  gasTabBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  gasTabBtnActiveLight: {
+    backgroundColor: '#ea580c',
+  },
+  gasTabBtnActiveDark: {
+    backgroundColor: '#c2410c',
+  },
+  gasTabText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  recentSectionWrap: {
+    paddingBottom: 20,
+  },
+  recentTopupCard: {
+    marginHorizontal: 16,
+    marginBottom: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  recentTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  recentDateText: {
+    fontSize: 11,
+    marginBottom: 4,
+  },
+  recentMeterAlias: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  recentMeterNumber: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  recentAmountText: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  recentUnitsText: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+  recentBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  recentMethodBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  recentMethodText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  recentTokenBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  recentTokenBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  paginationContainer: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  paginationTotalText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  paginationControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pageArrowBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageNumberBtn: {
+    minWidth: 30,
+    height: 30,
+    paddingHorizontal: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pageNumberText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
 });

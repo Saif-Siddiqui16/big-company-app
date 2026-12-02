@@ -14,6 +14,7 @@ import {
   Platform,
   KeyboardAvoidingView,
   useWindowDimensions,
+  AppState,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,12 +44,14 @@ interface ShopScreenProps {
   onNavigateToOrders: () => void;
   initialRetailerId?: string | null;
   onNavigateToDiscover?: () => void;
+  onCartCountChange?: (count: number) => void;
 }
 
 export const ShopScreen: React.FC<ShopScreenProps> = ({
   onNavigateToOrders,
   initialRetailerId,
   onNavigateToDiscover,
+  onCartCountChange,
 }) => {
   const { isDark, colors } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
@@ -172,8 +175,33 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     }
   };
 
+  const loadServerCart = async () => {
+    try {
+      const res = await shopService.getCart();
+      if (res.data?.success && Array.isArray(res.data.items)) {
+        const nextCart: { [id: string]: number } = {};
+        res.data.items.forEach((item: any) => {
+          const pId = String(item.productId || item.id);
+          const qty = Number(item.quantity) || 0;
+          if (qty > 0) nextCart[pId] = qty;
+        });
+        setCart(nextCart);
+      }
+    } catch {
+      // Non-fatal fallback if backend cart is unavailable
+    }
+  };
+
   useEffect(() => {
     loadInitialProfile();
+    loadServerCart();
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loadServerCart();
+      }
+    });
+    return () => sub.remove();
   }, [initialRetailerId]);
 
   // Web parity: Re-fetch fresh reward wallet ID & gas reward share when Checkout modal opens
@@ -208,6 +236,11 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   });
 
   const cartItemCount = Object.values(cart).reduce((a, b) => a + b, 0);
+
+  useEffect(() => {
+    onCartCountChange?.(cartItemCount);
+  }, [cartItemCount, onCartCountChange]);
+
   const cartTotal = Object.entries(cart).reduce((sum, [id, qty]) => {
     const prod = products.find((p) => String(p.id) === id);
     const details = getProductDetails(prod);
@@ -242,12 +275,22 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     setCart((prev) => {
       const prevQty = prev[productId] || 0;
       const next = prevQty + delta;
-      if (next <= 0) {
+      const finalQty = next <= 0 ? 0 : Math.min(next, stock > 0 ? stock : next);
+
+      shopService
+        .updateCartItem({
+          productId: Number(productId) || productId,
+          retailerId: activeStore?.id ? Number(activeStore.id) : undefined,
+          quantity: finalQty,
+        })
+        .catch(() => {});
+
+      if (finalQty <= 0) {
         const copy = { ...prev };
         delete copy[productId];
         return copy;
       }
-      return { ...prev, [productId]: Math.min(next, stock > 0 ? stock : next) };
+      return { ...prev, [productId]: finalQty };
     });
   };
 
@@ -257,6 +300,13 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       delete copy[productId];
       return copy;
     });
+    shopService
+      .updateCartItem({
+        productId: Number(productId) || productId,
+        retailerId: activeStore?.id ? Number(activeStore.id) : undefined,
+        quantity: 0,
+      })
+      .catch(() => {});
   };
 
   const handleProceedToCheckout = () => {
@@ -353,6 +403,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         const orderStatus = res.data.order?.status;
         loadProductsForStore(activeStore.id, canBuy);
         setCart({});
+        shopService.clearCart().catch(() => {});
         setCheckoutModalVisible(false);
 
         if (orderStatus === 'pending_payment' || orderStatus === 'pending') {

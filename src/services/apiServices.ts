@@ -67,6 +67,12 @@ export const shopService = {
     total: number;
     metadata?: any;
   }) => api.post(API_ENDPOINTS.SHOP.CREATE_ORDER, payload),
+
+  // Cross-platform Cart Sync
+  getCart: () => api.get('/store/cart'),
+  updateCartItem: (payload: { productId: number | string; retailerId?: number | string; quantity: number }) =>
+    api.put('/store/cart', payload),
+  clearCart: () => api.delete('/store/cart'),
 };
 
 // ==========================================

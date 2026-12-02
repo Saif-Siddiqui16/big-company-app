@@ -16,6 +16,7 @@ import {
   Animated,
   Easing,
   Keyboard,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -50,6 +51,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   // Modals
   const [registerModalVisible, setRegisterModalVisible] = useState(false);
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
+  const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
+  const [acceptedTermsOfService, setAcceptedTermsOfService] = useState(false);
 
   // ==========================================
   // MOBILE-FIRST ANIMATIONS & INTERACTIONS
@@ -370,6 +373,22 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       return;
     }
 
+    if (!acceptedPrivacyPolicy) {
+      Alert.alert(
+        'Agreement Required',
+        'Please confirm that you have read and agreed to the Privacy Policy and that you are at least 16 years of age.'
+      );
+      return;
+    }
+
+    if (!acceptedTermsOfService) {
+      Alert.alert(
+        'Agreement Required',
+        'Please confirm that you have read and agreed to the Terms of Service.'
+      );
+      return;
+    }
+
     try {
       setRegLoading(true);
       const payload = {
@@ -405,6 +424,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
               setRegPassword('');
               setRegPin('');
               setRegConfirmPin('');
+              setAcceptedPrivacyPolicy(false);
+              setAcceptedTermsOfService(false);
             },
           },
         ]
@@ -989,6 +1010,61 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   </View>
                 </View>
 
+                {/* Mandatory Legal Agreements */}
+                <View style={styles.legalCheckboxContainer}>
+                  <TouchableOpacity
+                    style={styles.legalCheckboxRow}
+                    onPress={() => setAcceptedPrivacyPolicy(!acceptedPrivacyPolicy)}
+                    activeOpacity={0.75}
+                  >
+                    <View
+                      style={[
+                        styles.legalCheckboxBox,
+                        { borderColor: isDark ? colors.border : '#94a3b8' },
+                        acceptedPrivacyPolicy && { backgroundColor: '#059669', borderColor: '#059669' },
+                      ]}
+                    >
+                      {acceptedPrivacyPolicy && <Ionicons name="checkmark" size={14} color="#ffffff" />}
+                    </View>
+                    <Text style={[styles.legalCheckboxText, { color: colors.textSecondary }]}>
+                      I confirm that I have read and agreed to the{' '}
+                      <Text
+                        style={[styles.legalCheckboxLink, { color: isDark ? '#60a5fa' : '#2563eb' }]}
+                        onPress={() => Linking.openURL('https://big.co.rw/privacy-policy')}
+                      >
+                        Privacy Policy
+                      </Text>
+                      . I confirm that I am at least 16 years of age.
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.legalCheckboxRow}
+                    onPress={() => setAcceptedTermsOfService(!acceptedTermsOfService)}
+                    activeOpacity={0.75}
+                  >
+                    <View
+                      style={[
+                        styles.legalCheckboxBox,
+                        { borderColor: isDark ? colors.border : '#94a3b8' },
+                        acceptedTermsOfService && { backgroundColor: '#059669', borderColor: '#059669' },
+                      ]}
+                    >
+                      {acceptedTermsOfService && <Ionicons name="checkmark" size={14} color="#ffffff" />}
+                    </View>
+                    <Text style={[styles.legalCheckboxText, { color: colors.textSecondary }]}>
+                      I confirm that I have read and agreed to the{' '}
+                      <Text
+                        style={[styles.legalCheckboxLink, { color: isDark ? '#60a5fa' : '#2563eb' }]}
+                        onPress={() => Linking.openURL('https://big.co.rw/terms-of-service')}
+                      >
+                        Terms of Service
+                      </Text>
+                      .
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
                 <TouchableOpacity
                   style={[styles.modalActionBtn, isDark && { backgroundColor: '#047857' }, regLoading && { opacity: 0.7 }]}
                   onPress={handleRegisterSubmit}
@@ -1427,6 +1503,33 @@ const styles = StyleSheet.create({
   borderRadius: 12,
   alignItems: 'center',
   marginTop: 20,
+},
+  legalCheckboxContainer: {
+  marginTop: 14,
+  gap: 10,
+},
+  legalCheckboxRow: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  gap: 10,
+},
+  legalCheckboxBox: {
+  width: 20,
+  height: 20,
+  borderRadius: 5,
+  borderWidth: 1.5,
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginTop: 2,
+},
+  legalCheckboxText: {
+  flex: 1,
+  fontSize: 12,
+  lineHeight: 18,
+},
+  legalCheckboxLink: {
+  textDecorationLine: 'underline',
+  fontWeight: '600',
 },
   modalActionBtnText: {
   color: '#ffffff',
