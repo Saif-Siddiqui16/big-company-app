@@ -46,9 +46,9 @@ function AppContent() {
   const { width: windowWidth } = useWindowDimensions();
   const TAB_WIDTH = windowWidth / 5;
   const getBottomTabIndex = (menu: MenuKey) => {
-    if (menu === 'discover-retailers') return 0;
-    if (menu === 'shop') return 1;
-    if (menu === 'orders') return 2;
+    if (menu === 'shop') return 0;
+    if (menu === 'orders') return 1;
+    if (menu === 'gas-meter-recharge') return 2;
     if (menu === 'wallet') return 3;
     return 4;
   };
@@ -281,27 +281,10 @@ function AppContent() {
 
           <TouchableOpacity
             style={styles.navTabItem}
-            onPress={() => setActiveMenu('discover-retailers')}
-            activeOpacity={0.7}
-          >
-            <Animated.View style={{ transform: [{ scale: tabScales[0] }] }}>
-              <Ionicons
-                name={activeMenu === 'discover-retailers' ? 'storefront' : 'storefront-outline'}
-                size={20}
-                color={activeMenu === 'discover-retailers' ? Colors.primary : Colors.textMuted}
-              />
-            </Animated.View>
-            <Text style={[styles.navTabLabel, activeMenu === 'discover-retailers' && styles.navTabLabelActive]}>
-              Link
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.navTabItem}
             onPress={() => handleNavigateToShop()}
             activeOpacity={0.7}
           >
-            <Animated.View style={{ transform: [{ scale: tabScales[1] }] }}>
+            <Animated.View style={{ transform: [{ scale: tabScales[0] }] }}>
               <Ionicons
                 name={activeMenu === 'shop' ? 'cart' : 'cart-outline'}
                 size={20}
@@ -318,7 +301,7 @@ function AppContent() {
             onPress={() => setActiveMenu('orders')}
             activeOpacity={0.7}
           >
-            <Animated.View style={{ transform: [{ scale: tabScales[2] }] }}>
+            <Animated.View style={{ transform: [{ scale: tabScales[1] }] }}>
               <Ionicons
                 name={activeMenu === 'orders' ? 'bag-handle' : 'bag-handle-outline'}
                 size={20}
@@ -327,6 +310,23 @@ function AppContent() {
             </Animated.View>
             <Text style={[styles.navTabLabel, activeMenu === 'orders' && styles.navTabLabelActive]}>
               Orders
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.navTabItem}
+            onPress={() => setActiveMenu('gas-meter-recharge')}
+            activeOpacity={0.7}
+          >
+            <Animated.View style={{ transform: [{ scale: tabScales[2] }] }}>
+              <Ionicons
+                name={activeMenu === 'gas-meter-recharge' ? 'flash' : 'flash-outline'}
+                size={20}
+                color={activeMenu === 'gas-meter-recharge' ? Colors.primary : Colors.textMuted}
+              />
+            </Animated.View>
+            <Text style={[styles.navTabLabel, activeMenu === 'gas-meter-recharge' && styles.navTabLabelActive]}>
+              Gas
             </Text>
           </TouchableOpacity>
 
@@ -356,10 +356,10 @@ function AppContent() {
               <Ionicons
                 name="grid-outline"
                 size={20}
-                color={['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) ? Colors.primary : Colors.textMuted}
+                color={['discover-retailers', 'gas', 'rewards', 'profile'].includes(activeMenu) ? Colors.primary : Colors.textMuted}
               />
             </Animated.View>
-            <Text style={[styles.navTabLabel, ['gas', 'gas-meter-recharge', 'rewards', 'profile'].includes(activeMenu) && styles.navTabLabelActive]}>
+            <Text style={[styles.navTabLabel, ['discover-retailers', 'gas', 'rewards', 'profile'].includes(activeMenu) && styles.navTabLabelActive]}>
               More
             </Text>
           </TouchableOpacity>

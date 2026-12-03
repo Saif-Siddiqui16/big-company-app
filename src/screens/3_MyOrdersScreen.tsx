@@ -19,6 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { ordersService } from '../services/apiServices';
+import { RECEIPT_LOGO_DATA_URI } from '../utils/receiptLogo';
 
 const PAGE_SIZE = 10;
 
@@ -208,7 +209,7 @@ export const MyOrdersScreen: React.FC = () => {
       const orderNum = selectedOrder.order_number || `ORD-${selectedOrder.id}`;
       const orderItems = selectedOrder.items || selectedOrder.orderItems || [];
       const taxAmount = Math.round((selectedOrder.total || 0) - (selectedOrder.total || 0) / 1.18);
-      const logoUri = Image.resolveAssetSource(require('../../assets/logo-big.png'))?.uri || '';
+      const logoUri = RECEIPT_LOGO_DATA_URI;
 
       const itemsRows = orderItems
         .map((item: any) => {
