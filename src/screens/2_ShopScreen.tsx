@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -175,9 +175,15 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
     }
   };
 
+  const lastLocalMutationAtRef = useRef<number>(0);
+
   const loadServerCart = async () => {
+    const reqStartedAt = Date.now();
     try {
       const res = await shopService.getCart();
+      if (lastLocalMutationAtRef.current >= reqStartedAt - 1500) {
+        return;
+      }
       if (res.data?.success && Array.isArray(res.data.items)) {
         const nextCart: { [id: string]: number } = {};
         res.data.items.forEach((item: any) => {
@@ -201,8 +207,24 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         loadServerCart();
       }
     });
-    return () => sub.remove();
+
+    const intervalId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        loadServerCart();
+      }
+    }, 3000);
+
+    return () => {
+      sub.remove();
+      clearInterval(intervalId);
+    };
   }, [initialRetailerId]);
+
+  useEffect(() => {
+    if (cartModalVisible) {
+      loadServerCart();
+    }
+  }, [cartModalVisible]);
 
   // Web parity: Re-fetch fresh reward wallet ID & gas reward share when Checkout modal opens
   useEffect(() => {
@@ -272,6 +294,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       }
     }
 
+    lastLocalMutationAtRef.current = Date.now();
     setCart((prev) => {
       const prevQty = prev[productId] || 0;
       const next = prevQty + delta;
@@ -295,6 +318,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   };
 
   const handleRemoveFromCart = (productId: string) => {
+    lastLocalMutationAtRef.current = Date.now();
     setCart((prev) => {
       const copy = { ...prev };
       delete copy[productId];
@@ -402,6 +426,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
       if (res.data?.success) {
         const orderStatus = res.data.order?.status;
         loadProductsForStore(activeStore.id, canBuy);
+        lastLocalMutationAtRef.current = Date.now();
         setCart({});
         shopService.clearCart().catch(() => {});
         setCheckoutModalVisible(false);

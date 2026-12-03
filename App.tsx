@@ -144,15 +144,21 @@ function AppContent() {
 
   useEffect(() => {
     if (!isAuthenticated) return;
-    shopService
-      .getCart()
-      .then((res) => {
-        if (res.data?.success && Array.isArray(res.data.items)) {
-          const total = res.data.items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
-          setCartCount(total);
-        }
-      })
-      .catch(() => {});
+    const fetchCartBadge = () => {
+      shopService
+        .getCart()
+        .then((res) => {
+          if (res.data?.success && Array.isArray(res.data.items)) {
+            const total = res.data.items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
+            setCartCount(total);
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchCartBadge();
+    const intervalId = setInterval(fetchCartBadge, 4000);
+    return () => clearInterval(intervalId);
   }, [isAuthenticated, activeMenu]);
 
   // Splash Loading
