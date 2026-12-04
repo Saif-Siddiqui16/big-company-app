@@ -78,16 +78,24 @@ api.interceptors.response.use(
     const url = error.config?.url;
     const errorData = error.response?.data;
 
-    console.error(
-      `\x1b[31m[API Error ${status || 'NETWORK_FAILURE'}]\x1b[0m ${error.config?.method?.toUpperCase()} ${url}:`,
+    // If 401 Unauthorized, clear cached credentials quietly without red/yellow LogBox noise
+    if (status === 401) {
+      await setAuthToken(null);
+      return Promise.reject(error);
+    }
+
+    // Retry transient GET network drops once after 800ms (e.g. when returning from background)
+    const config = error.config as (InternalAxiosRequestConfig & { _retriedOnce?: boolean }) | undefined;
+    if (!error.response && config && config.method?.toLowerCase() === 'get' && !config._retriedOnce) {
+      config._retriedOnce = true;
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return api(config);
+    }
+
+    console.warn(
+      `\x1b[33m[API Error ${status || 'NETWORK_FAILURE'}]\x1b[0m ${error.config?.method?.toUpperCase()} ${url}:`,
       errorData?.error || errorData?.message || error.message
     );
-
-    // If 401 Unauthorized, clear cached credentials
-    if (status === 401) {
-      console.warn('\x1b[33m[Auth Warning]\x1b[0m Session expired (401). Clearing credentials.');
-      await setAuthToken(null);
-    }
 
     return Promise.reject(error);
   }

@@ -13,6 +13,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
+  AppState,
 } from 'react-native';
 import * as Print from 'expo-print';
 import { Ionicons } from '@expo/vector-icons';
@@ -161,7 +162,7 @@ export const MyOrdersScreen: React.FC = () => {
       );
       setOrders(validOrders);
     } catch (err: any) {
-      console.error('[Orders Fetch Error]', err.response?.data || err.message);
+      console.warn('[Orders Fetch Error]', err.response?.data || err.message);
       Alert.alert('Orders Notice', 'Could not load orders from server.');
     } finally {
       setLoading(false);
@@ -170,6 +171,12 @@ export const MyOrdersScreen: React.FC = () => {
 
   useEffect(() => {
     fetchOrders();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        fetchOrders();
+      }
+    });
+    return () => sub.remove();
   }, []);
 
   const handleTabChange = (tab: 'all' | 'active' | 'completed' | 'credit') => {

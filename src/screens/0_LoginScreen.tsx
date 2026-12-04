@@ -46,6 +46,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [androidMaskReady, setAndroidMaskReady] = useState(Platform.OS !== 'android');
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
 
@@ -71,6 +72,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const scrollRef = useRef<any>(null);
 
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    setAndroidMaskReady(false);
+    const timer = setTimeout(() => setAndroidMaskReady(true), 50);
+    return () => clearTimeout(timer);
+  }, [authMethod, registerModalVisible]);
 
   useEffect(() => {
     const showSub = Keyboard.addListener(
@@ -706,7 +714,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="Enter your PIN"
                         placeholderTextColor="#94a3b8"
-                        secureTextEntry={!showPin}
+                        secureTextEntry={androidMaskReady && !showPin}
                         keyboardType="numeric"
                         autoCorrect={false}
                         autoCapitalize="none"
@@ -776,8 +784,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="Enter your password"
                         placeholderTextColor="#94a3b8"
-                        secureTextEntry={!showPassword}
-                        keyboardType={Platform.OS === 'android' && showPassword ? 'visible-password' : 'default'}
+                        secureTextEntry={androidMaskReady && !showPassword}
                         autoCorrect={false}
                         autoCapitalize="none"
                         spellCheck={false}
@@ -977,8 +984,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     style={[styles.modalFlexInput, { color: colors.textPrimary }]}
                     placeholder="Enter account password"
                     placeholderTextColor="#94a3b8"
-                    secureTextEntry={!showRegPassword}
-                    keyboardType={Platform.OS === 'android' && showRegPassword ? 'visible-password' : 'default'}
+                    secureTextEntry={androidMaskReady && !showRegPassword}
                     autoCorrect={false}
                     autoCapitalize="none"
                     spellCheck={false}
@@ -1004,7 +1010,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       placeholder="e.g. 1234"
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
-                      secureTextEntry={!showRegPin}
+                      secureTextEntry={androidMaskReady && !showRegPin}
                       autoCorrect={false}
                       autoCapitalize="none"
                       spellCheck={false}
@@ -1021,7 +1027,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       placeholder="Re-enter PIN"
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
-                      secureTextEntry={!showRegPin}
+                      secureTextEntry={androidMaskReady && !showRegPin}
                       autoCorrect={false}
                       autoCapitalize="none"
                       spellCheck={false}
