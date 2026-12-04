@@ -894,11 +894,38 @@ export const GasMeterRechargeScreen: React.FC<GasMeterRechargeScreenProps> = ({
                   )}
                 </View>
 
-                <View style={{ flex: 0.8, alignItems: 'flex-end' }}>
-                  <View style={styles.statusSuccessBadge}>
-                    <Ionicons name="checkmark-circle" size={11} color="#16a34a" style={{ marginRight: 2 }} />
-                    <Text style={styles.statusSuccessText}>{item.status}</Text>
-                  </View>
+                <View style={{ flex: 0.9, alignItems: 'flex-end' }}>
+                  {(() => {
+                    const st = String(item.status || '').toUpperCase();
+                    const isFailed = st === 'FAILED' || st === 'CANCELLED';
+                    const isPending = st === 'PENDING' || st === 'PENDING_PAYMENT';
+                    const badgeBg = isFailed
+                      ? isDark ? '#450a0a' : '#fef2f2'
+                      : isPending
+                        ? isDark ? '#431407' : '#fff7ed'
+                        : isDark ? '#052e16' : '#f0fdf4';
+                    const badgeColor = isFailed
+                      ? isDark ? '#fca5a5' : '#dc2626'
+                      : isPending
+                        ? isDark ? '#fbbf24' : '#d97706'
+                        : isDark ? '#4ade80' : '#16a34a';
+                    const iconName = isFailed
+                      ? 'close-circle'
+                      : isPending
+                        ? 'time-outline'
+                        : 'checkmark-circle';
+                    return (
+                      <View style={[styles.statusSuccessBadge, { backgroundColor: badgeBg }]}>
+                        <Ionicons name={iconName} size={11} color={badgeColor} style={{ marginRight: 3 }} />
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.statusSuccessText, { color: badgeColor }]}
+                        >
+                          {st === 'PENDING_PAYMENT' ? 'PENDING' : st}
+                        </Text>
+                      </View>
+                    );
+                  })()}
                 </View>
               </View>
             ))
