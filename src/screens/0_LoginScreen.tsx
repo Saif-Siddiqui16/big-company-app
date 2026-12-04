@@ -44,6 +44,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [pin, setPin] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -705,8 +706,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         style={[styles.input, { color: colors.textPrimary }]}
                         placeholder="Enter your PIN"
                         placeholderTextColor="#94a3b8"
-                        secureTextEntry={!showPassword}
+                        secureTextEntry={!showPin}
                         keyboardType="numeric"
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        autoComplete="off"
                         maxLength={6}
                         value={pin}
                         onChangeText={setPin}
@@ -714,11 +719,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         onFocus={scrollToBottom}
                       />
                       <TouchableOpacity
-                        onPress={() => setShowPassword(!showPassword)}
+                        onPress={() => setShowPin(!showPin)}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
                         <Ionicons
-                          name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                          name={showPin ? 'eye-off-outline' : 'eye-outline'}
                           size={19}
                           color="#94a3b8"
                         />
@@ -772,6 +777,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         placeholder="Enter your password"
                         placeholderTextColor="#94a3b8"
                         secureTextEntry={!showPassword}
+                        keyboardType={Platform.OS === 'android' && showPassword ? 'visible-password' : 'default'}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        autoComplete="off"
                         value={password}
                         onChangeText={setPassword}
                         selectionColor="#059669"
@@ -968,6 +978,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                     placeholder="Enter account password"
                     placeholderTextColor="#94a3b8"
                     secureTextEntry={!showRegPassword}
+                    keyboardType={Platform.OS === 'android' && showRegPassword ? 'visible-password' : 'default'}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    autoComplete="off"
                     value={regPassword}
                     onChangeText={setRegPassword}
                   />
@@ -990,6 +1005,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
                       secureTextEntry={!showRegPin}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      autoComplete="off"
                       maxLength={6}
                       value={regPin}
                       onChangeText={setRegPin}
@@ -1003,6 +1022,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                       placeholderTextColor="#94a3b8"
                       keyboardType="numeric"
                       secureTextEntry={!showRegPin}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      autoComplete="off"
                       maxLength={6}
                       value={regConfirmPin}
                       onChangeText={setRegConfirmPin}

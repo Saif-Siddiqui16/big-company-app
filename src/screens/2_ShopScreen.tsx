@@ -82,6 +82,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
   const [paymentSubOption, setPaymentSubOption] = useState<'dashboard' | 'credit' | 'mtn' | 'airtel'>('dashboard');
   const [gasRewardShare, setGasRewardShare] = useState<number>(12);
   const [momoPhone, setMomoPhone] = useState('');
+  const [paymentFeedbackModal, setPaymentFeedbackModal] = useState<'mobile_money_pending' | 'wallet_complete' | null>(null);
 
   // Load Initial Customer Profile & Stores
   const loadInitialProfile = async () => {
@@ -431,18 +432,14 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
         shopService.clearCart().catch(() => {});
         setCheckoutModalVisible(false);
 
-        if (orderStatus === 'pending_payment' || orderStatus === 'pending') {
-          Alert.alert(
-            'Payment Request Sent',
-            'Payment request sent! Please ask the customer to approve the prompt on their phone. The order will be confirmed automatically once payment is completed.',
-            [{ text: 'Track Order', onPress: onNavigateToOrders }]
-          );
+        if (backendMethod === 'mobile_money' && orderStatus === 'pending_payment') {
+          setPaymentFeedbackModal('mobile_money_pending');
+        } else if ((backendMethod === 'wallet' || backendMethod === 'credit_wallet') && orderStatus !== 'pending_payment') {
+          setPaymentFeedbackModal('wallet_complete');
+        } else if (orderStatus === 'pending_payment') {
+          setPaymentFeedbackModal('mobile_money_pending');
         } else {
-          Alert.alert(
-            'Success!',
-            'Order placed successfully!',
-            [{ text: 'View Orders', onPress: onNavigateToOrders }]
-          );
+          setPaymentFeedbackModal('wallet_complete');
         }
       }
     } catch (err: any) {
@@ -1075,7 +1072,7 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
                     <Text style={[styles.gasRewardsTitle, isDark && { color: '#6ee7b7' }]}>Earn Gas Rewards!</Text>
                   </View>
                   <Text style={[styles.gasRewardsDesc, isDark && { color: '#a7f3d0' }]}>
-                    You will receive {gasRewardShare}% of your purchase as gas units, credited to your Gas Reward Wallet.
+                    Earn free gas with every purchase.
                   </Text>
                   {gasRewardWalletId ? (
                     <>
@@ -1123,6 +1120,71 @@ export const ShopScreen: React.FC<ShopScreenProps> = ({
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ========================================================
+          PAYMENT CONFIRMATION FEEDBACK MODAL (2.1 & 2.2)
+          ======================================================== */}
+      <Modal
+        visible={paymentFeedbackModal !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPaymentFeedbackModal(null)}
+      >
+        <View style={styles.feedbackModalOverlay}>
+          <View
+            style={[
+              styles.feedbackModalCard,
+              {
+                backgroundColor: isDark ? '#1e293b' : '#ffffff',
+                borderColor: isDark ? '#334155' : '#e2e8f0',
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.feedbackIconCircle,
+                { backgroundColor: isDark ? '#14532d' : '#dcfce7' },
+              ]}
+            >
+              <Ionicons
+                name={
+                  paymentFeedbackModal === 'mobile_money_pending'
+                    ? 'time-outline'
+                    : 'checkmark-circle-outline'
+                }
+                size={34}
+                color={isDark ? '#6ee7b7' : '#16a34a'}
+              />
+            </View>
+
+            <Text style={[styles.feedbackTitle, { color: colors.textPrimary }]}>
+              {paymentFeedbackModal === 'mobile_money_pending'
+                ? 'Payment Request Sent'
+                : 'Payment Complete'}
+            </Text>
+
+            <Text style={[styles.feedbackMessage, { color: colors.textSecondary }]}>
+              {paymentFeedbackModal === 'mobile_money_pending'
+                ? 'Please approve the payment request sent to your phone. Your order will be automatically confirmed once the payment is completed.'
+                : 'Your payment was successful and your order has been confirmed. You can track your order in My Orders.'}
+            </Text>
+
+            <TouchableOpacity
+              style={[
+                styles.feedbackTrackBtn,
+                { backgroundColor: isDark ? '#337357' : '#059669' },
+              ]}
+              onPress={() => {
+                setPaymentFeedbackModal(null);
+                onNavigateToOrders();
+              }}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.feedbackTrackBtnText}>Track Order</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -1881,5 +1943,53 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+  feedbackModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  feedbackModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 20,
+    borderWidth: 1,
+    paddingHorizontal: 24,
+    paddingVertical: 28,
+    alignItems: 'center',
+  },
+  feedbackIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  feedbackTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  feedbackMessage: {
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  feedbackTrackBtn: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feedbackTrackBtnText: {
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
