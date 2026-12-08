@@ -124,216 +124,216 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
 
   return (
     <>
-    <Modal visible={modalVisible} transparent animationType="none" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
-        </TouchableWithoutFeedback>
+      <Modal visible={modalVisible} transparent animationType="none" onRequestClose={onClose}>
+        <View style={styles.overlay}>
+          <TouchableWithoutFeedback onPress={onClose}>
+            <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
+          </TouchableWithoutFeedback>
 
-        <Animated.View
-          style={[
-            styles.drawerContainer,
-            { backgroundColor: colors.surface, transform: [{ translateX: slideAnim }] },
-          ]}
-        >
-        <SafeAreaView style={{ flex: 1 }}>
-          {/* Header */}
-          <View style={[styles.header, { borderBottomColor: colors.border }]}>
-            <BrandLogo size="header" />
-            <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Ionicons name="close" size={24} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-
-          {/* User Card */}
-          <View style={[styles.userCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{userInitial}</Text>
-            </View>
-            <View style={styles.userInfo}>
-              <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
-                {userName}
-              </Text>
-              <Text style={styles.userRole}>{userRole}</Text>
-            </View>
-            <View style={styles.statusDot} />
-          </View>
-
-          {/* Menus List */}
-          <ScrollView style={styles.menuList} showsVerticalScrollIndicator={false}>
-            {MENU_ITEMS.map((item) => {
-              const isActive = activeMenu === item.key;
-              return (
-                <TouchableOpacity
-                  key={item.key}
-                  style={[
-                    styles.menuItem,
-                    isActive && [styles.menuItemActive, isDark && { backgroundColor: colors.primaryLight }],
-                  ]}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    onSelectMenu(item.key);
-                    onClose();
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.iconWrapper,
-                      isActive && styles.iconWrapperActive,
-                    ]}
-                  >
-                    <Ionicons
-                      name={item.iconName}
-                      size={20}
-                      color={isActive ? (isDark ? '#34d399' : colors.primary) : colors.textSecondary}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      { color: colors.textPrimary },
-                      isActive && [styles.menuLabelActive, isDark && { color: '#6ee7b7' }],
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.badge && (
-                    <View style={[styles.badge, isActive && styles.badgeActive]}>
-                      <Text style={[styles.badgeText, isActive && styles.badgeTextActive]}>
-                        {item.badge}
-                      </Text>
-                    </View>
-                  )}
+          <Animated.View
+            style={[
+              styles.drawerContainer,
+              { backgroundColor: colors.surface, transform: [{ translateX: slideAnim }] },
+            ]}
+          >
+            <SafeAreaView style={{ flex: 1 }}>
+              {/* Header */}
+              <View style={[styles.header, { borderBottomColor: colors.border }]}>
+                <BrandLogo size="header" />
+                <TouchableOpacity onPress={onClose} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                  <Ionicons name="close" size={24} color={colors.textSecondary} />
                 </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-
-          {/* Footer Info, Dark Theme Toggle & Logout Button */}
-          <View style={[styles.footer, { borderTopColor: colors.border }]}>
-            <View
-              style={[
-                styles.themeToggleRow,
-                { backgroundColor: colors.background, borderColor: colors.border },
-              ]}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                <Ionicons
-                  name={isDark ? 'moon' : 'sunny-outline'}
-                  size={18}
-                  color={isDark ? '#fbbf24' : '#f59e0b'}
-                  style={{ marginRight: 10 }}
-                />
-                <Text style={[styles.themeToggleLabel, { color: colors.textPrimary }]}>
-                  Dark Theme
-                </Text>
               </View>
-              <Switch
-                value={isDark}
-                onValueChange={setDarkTheme}
-                trackColor={{ false: '#cbd5e1', true: '#059669' }}
-                thumbColor="#ffffff"
-              />
-            </View>
 
-            {onLogout && (
-              <TouchableOpacity
-                style={[
-                  styles.logoutButton,
-                  isDark && { backgroundColor: '#450a0a', borderColor: '#7f1d1d' },
-                ]}
-                onPress={handleLogoutPress}
-                activeOpacity={0.75}
-              >
-                <View style={[styles.logoutIconBox, isDark && { backgroundColor: '#7f1d1d' }]}>
-                  <Ionicons name="log-out-outline" size={18} color="#dc2626" />
+              {/* User Card */}
+              <View style={[styles.userCard, { backgroundColor: colors.background, borderColor: colors.border }]}>
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarText}>{userInitial}</Text>
                 </View>
-                <Text style={[styles.logoutText, isDark && { color: '#fca5a5' }]}>Log Out</Text>
+                <View style={styles.userInfo}>
+                  <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
+                    {userName}
+                  </Text>
+                  <Text style={styles.userRole}>{userRole}</Text>
+                </View>
+                <View style={styles.statusDot} />
+              </View>
+
+              {/* Menus List */}
+              <ScrollView style={styles.menuList} showsVerticalScrollIndicator={false}>
+                {MENU_ITEMS.map((item) => {
+                  const isActive = activeMenu === item.key;
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[
+                        styles.menuItem,
+                        isActive && [styles.menuItemActive, isDark && { backgroundColor: colors.primaryLight }],
+                      ]}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        onSelectMenu(item.key);
+                        onClose();
+                      }}
+                    >
+                      <View
+                        style={[
+                          styles.iconWrapper,
+                          isActive && styles.iconWrapperActive,
+                        ]}
+                      >
+                        <Ionicons
+                          name={item.iconName}
+                          size={20}
+                          color={isActive ? (isDark ? '#34d399' : colors.primary) : colors.textSecondary}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.menuLabel,
+                          { color: colors.textPrimary },
+                          isActive && [styles.menuLabelActive, isDark && { color: '#6ee7b7' }],
+                        ]}
+                      >
+                        {item.label}
+                      </Text>
+                      {item.badge && (
+                        <View style={[styles.badge, isActive && styles.badgeActive]}>
+                          <Text style={[styles.badgeText, isActive && styles.badgeTextActive]}>
+                            {item.badge}
+                          </Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {/* Footer Info, Dark Theme Toggle & Logout Button */}
+              <View style={[styles.footer, { borderTopColor: colors.border }]}>
+                <View
+                  style={[
+                    styles.themeToggleRow,
+                    { backgroundColor: colors.background, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                    <Ionicons
+                      name={isDark ? 'moon' : 'sunny-outline'}
+                      size={18}
+                      color={isDark ? '#fbbf24' : '#f59e0b'}
+                      style={{ marginRight: 10 }}
+                    />
+                    <Text style={[styles.themeToggleLabel, { color: colors.textPrimary }]}>
+                      Dark Theme
+                    </Text>
+                  </View>
+                  <Switch
+                    value={isDark}
+                    onValueChange={setDarkTheme}
+                    trackColor={{ false: '#cbd5e1', true: '#059669' }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+
+                {onLogout && (
+                  <TouchableOpacity
+                    style={[
+                      styles.logoutButton,
+                      isDark && { backgroundColor: '#450a0a', borderColor: '#7f1d1d' },
+                    ]}
+                    onPress={handleLogoutPress}
+                    activeOpacity={0.75}
+                  >
+                    <View style={[styles.logoutIconBox, isDark && { backgroundColor: '#7f1d1d' }]}>
+                      <Ionicons name="log-out-outline" size={18} color="#dc2626" />
+                    </View>
+                    <Text style={[styles.logoutText, isDark && { color: '#fca5a5' }]}>Log Out</Text>
+                  </TouchableOpacity>
+                )}
+
+                <View style={styles.versionRow}>
+                  <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
+                  <Text style={styles.versionText}>Big Innovation Group App</Text>
+                </View>
+              </View>
+            </SafeAreaView>
+          </Animated.View>
+        </View>
+      </Modal>
+
+      {/* Themed Logout Confirmation Modal */}
+      <Modal
+        visible={logoutConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLogoutConfirmVisible(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 340,
+              backgroundColor: colors.card,
+              borderRadius: 18,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: colors.border,
+            }}
+          >
+            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: isDark ? '#450a0a' : '#fef2f2',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 10,
+                }}
+              >
+                <Ionicons name="log-out-outline" size={24} color={isDark ? '#f87171' : '#dc2626'} />
+              </View>
+              <Text style={{ fontSize: 17, fontWeight: '800', color: colors.textPrimary }}>Log Out</Text>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
+                Are you sure you want to log out of your BIG account?
+              </Text>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+              <TouchableOpacity
+                onPress={() => setLogoutConfirmVisible(false)}
+                activeOpacity={0.8}
+                style={{
+                  flex: 1,
+                  paddingVertical: 11,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? colors.inputBg : '#f1f5f9',
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Cancel</Text>
               </TouchableOpacity>
-            )}
-
-            <View style={styles.versionRow}>
-              <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
-              <Text style={styles.versionText}>Big Innovation Group App v1.0.0</Text>
+              <TouchableOpacity
+                onPress={confirmLogout}
+                activeOpacity={0.8}
+                style={{
+                  flex: 1,
+                  paddingVertical: 11,
+                  borderRadius: 10,
+                  backgroundColor: isDark ? '#991b1b' : '#dc2626',
+                  alignItems: 'center',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '700', color: '#ffffff' }}>Log Out</Text>
+              </TouchableOpacity>
             </View>
-          </View>
-        </SafeAreaView>
-        </Animated.View>
-      </View>
-    </Modal>
-
-    {/* Themed Logout Confirmation Modal */}
-    <Modal
-      visible={logoutConfirmVisible}
-      transparent
-      animationType="fade"
-      onRequestClose={() => setLogoutConfirmVisible(false)}
-    >
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
-        <View
-          style={{
-            width: '100%',
-            maxWidth: 340,
-            backgroundColor: colors.card,
-            borderRadius: 18,
-            padding: 20,
-            borderWidth: 1,
-            borderColor: colors.border,
-          }}
-        >
-          <View style={{ alignItems: 'center', marginBottom: 12 }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: 24,
-                backgroundColor: isDark ? '#450a0a' : '#fef2f2',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 10,
-              }}
-            >
-              <Ionicons name="log-out-outline" size={24} color={isDark ? '#f87171' : '#dc2626'} />
-            </View>
-            <Text style={{ fontSize: 17, fontWeight: '800', color: colors.textPrimary }}>Log Out</Text>
-            <Text style={{ fontSize: 13, color: colors.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>
-              Are you sure you want to log out of your BIG account?
-            </Text>
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-            <TouchableOpacity
-              onPress={() => setLogoutConfirmVisible(false)}
-              activeOpacity={0.8}
-              style={{
-                flex: 1,
-                paddingVertical: 11,
-                borderRadius: 10,
-                backgroundColor: isDark ? colors.inputBg : '#f1f5f9',
-                borderWidth: 1,
-                borderColor: colors.border,
-                alignItems: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '700', color: colors.textPrimary }}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={confirmLogout}
-              activeOpacity={0.8}
-              style={{
-                flex: 1,
-                paddingVertical: 11,
-                borderRadius: 10,
-                backgroundColor: isDark ? '#991b1b' : '#dc2626',
-                alignItems: 'center',
-              }}
-            >
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#ffffff' }}>Log Out</Text>
-            </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </Modal>
+      </Modal>
     </>
   );
 };
