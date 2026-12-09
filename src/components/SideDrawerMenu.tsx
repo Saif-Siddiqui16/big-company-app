@@ -254,7 +254,7 @@ export const SideDrawerMenu: React.FC<SideDrawerMenuProps> = ({
 
                 <View style={styles.versionRow}>
                   <Ionicons name="shield-checkmark-outline" size={16} color={Colors.primary} />
-                  <Text style={styles.versionText}>Big Innovation Group App</Text>
+                  <Text style={styles.versionText}>Big Innovation Group App V1.0.0</Text>
                 </View>
               </View>
             </SafeAreaView>
