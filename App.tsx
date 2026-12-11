@@ -1,17 +1,20 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
   Text,
   Platform,
-  ActivityIndicator,
   Animated,
   useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as SplashScreen from 'expo-splash-screen';
+
+// Keep native splash screen visible until auth state is resolved
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 import { Colors } from './src/theme/colors';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
@@ -161,22 +164,25 @@ function AppContent() {
     return () => clearInterval(intervalId);
   }, [isAuthenticated, activeMenu]);
 
-  // Splash Loading
+  const onLayoutRootView = useCallback(async () => {
+    if (!checkingAuth) {
+      await SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [checkingAuth]);
+
+  // Keep native splash screen visible while checking auth
   if (checkingAuth) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: colors.surface }]}>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <ActivityIndicator size="large" color={colors.primary} />
-      </View>
-    );
+    return null;
   }
 
   // If Not Authenticated -> Show Login Screen Directly
   if (!isAuthenticated) {
     return (
       <SafeAreaProvider>
-        <StatusBar style={isDark ? 'light' : 'dark'} />
-        <LoginScreen onLoginSuccess={handleLoginSuccess} />
+        <View style={[styles.rootContainer, { backgroundColor: '#059669' }]} onLayout={onLayoutRootView}>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <LoginScreen onLoginSuccess={handleLoginSuccess} />
+        </View>
       </SafeAreaProvider>
     );
   }
@@ -231,7 +237,7 @@ function AppContent() {
 
   return (
     <SafeAreaProvider>
-      <View style={[styles.rootContainer, { backgroundColor: colors.surface }]}>
+      <View style={[styles.rootContainer, { backgroundColor: colors.surface }]} onLayout={onLayoutRootView}>
         <StatusBar style={isDark ? 'light' : 'dark'} />
 
         {/* Custom Header with Brand Logo, Hamburger Menu and User Pill */}
@@ -395,12 +401,6 @@ export default function App() {
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
-    backgroundColor: '#ffffff',
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
     backgroundColor: '#ffffff',
   },
   screenWrapper: {

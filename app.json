@@ -15,18 +15,28 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.saif007steam.app"
+      "package": "rw.co.big.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "plugins": [
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#059669"
+        }
+      ]
+    ],
     "extra": {
       "eas": {
-        "projectId": "91e407ae-f7a7-45bb-8af6-7a2d3b621e47"
+        "projectId": "03002aa7-6454-4827-adac-05602c83db0c"
       }
     },
-    "plugins": [
-      "expo-sharing"
-    ]
+    "owner": "divinedivyansh"
   }
 }
