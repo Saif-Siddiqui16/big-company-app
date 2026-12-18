@@ -319,7 +319,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       console.log('[Login] Token received successfully. Storing session token in AsyncStorage...');
       await setAuthToken(token);
 
-      const user = res.data?.user || {
+      const user = res.data?.user || res.data?.customer || {
         name: res.data?.name || (authMethod === 'phone' ? phone : email),
         role: 'consumer',
       };

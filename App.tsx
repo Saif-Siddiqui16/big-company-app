@@ -98,6 +98,7 @@ function AppContent() {
               const u = res.data.data || res.data.user || res.data;
               const name =
                 u.full_name ||
+                u.fullName ||
                 u.name ||
                 (u.first_name ? `${u.first_name} ${u.last_name || ''}` : '') ||
                 u.email?.split('@')[0];
@@ -130,12 +131,23 @@ function AppContent() {
   const handleLoginSuccess = (user: any) => {
     const name =
       user?.full_name ||
+      user?.fullName ||
       user?.name ||
       (user?.first_name ? `${user.first_name} ${user.last_name || ''}` : '') ||
       user?.email?.split('@')[0];
     if (name) setUserName(name.trim().split(' ')[0]);
     setIsAuthenticated(true);
     setActiveMenu('discover-retailers');
+
+    profileService.getProfile().then((res) => {
+      const u = res?.data?.data || res?.data?.user || res?.data;
+      const profileName =
+        u?.full_name ||
+        u?.fullName ||
+        u?.name ||
+        (u?.first_name ? `${u.first_name} ${u.last_name || ''}` : '');
+      if (profileName) setUserName(profileName.trim().split(' ')[0]);
+    }).catch(() => {});
   };
 
   const handleLogout = async () => {
