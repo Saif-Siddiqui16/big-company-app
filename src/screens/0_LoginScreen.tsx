@@ -53,6 +53,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   // Modals
   const [registerModalVisible, setRegisterModalVisible] = useState(false);
   const [forgotModalVisible, setForgotModalVisible] = useState(false);
+  const [resetModalVisible, setResetModalVisible] = useState(false);
+  const [tempPasswordUsed, setTempPasswordUsed] = useState('');
+  const [pendingResetUser, setPendingResetUser] = useState<any>(null);
+  const [newResetPassword, setNewResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+  const [showNewResetPassword, setShowNewResetPassword] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
   const [acceptedTermsOfService, setAcceptedTermsOfService] = useState(false);
 
@@ -292,7 +299,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         payload.phone = trimmedPhone;
         payload.pin = trimmedPin;
       } else {
-        const trimmedEmail = email.trim();
+        const trimmedEmail = email.trim().toLowerCase();
         const trimmedPassword = password.trim();
 
         if (!trimmedEmail) {
@@ -324,6 +331,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         role: 'consumer',
       };
 
+      if (res.data?.require_password_reset) {
+        setTempPasswordUsed(authMethod === 'phone' ? pin.trim() : password.trim());
+        setPendingResetUser(user);
+        setNewResetPassword('');
+        setConfirmResetPassword('');
+        setResetModalVisible(true);
+        Alert.alert(
+          'Password Reset Required',
+          'Temporary password matched! Please set a new password to continue.'
+        );
+        return;
+      }
+
       onLoginSuccess(user);
     } catch (err: any) {
       console.error('[Login Error]', err?.response?.data || err?.message || err);
@@ -343,7 +363,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     const trimmedFirst = regFirstName.trim();
     const trimmedLast = regLastName.trim();
     const trimmedPhone = regPhone.trim();
-    const trimmedEmail = regEmail.trim();
+    const trimmedEmail = regEmail.trim().toLowerCase();
     const trimmedPass = regPassword.trim();
     const trimmedPin = regPin.trim();
     const trimmedConfirmPin = regConfirmPin.trim();
@@ -479,7 +499,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       };
 
       if (forgotMethod === 'email') {
-        payload.email = trimmedInput;
+        payload.email = trimmedInput.toLowerCase();
       } else {
         payload.phone = trimmedInput;
         payload.email = trimmedInput;
@@ -505,6 +525,51 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       Alert.alert('Reset Failed', errMsg);
     } finally {
       setForgotLoading(false);
+    }
+  };
+
+  // Handle Force Password Reset Submit (Matching Web LoginPage Force Reset Modal)
+  const handleForceResetSubmit = async () => {
+    const trimmedNew = newResetPassword.trim();
+    const trimmedConfirm = confirmResetPassword.trim();
+
+    if (!trimmedNew || trimmedNew.length < 6) {
+      Alert.alert('Validation Error', 'New password must be at least 6 characters.');
+      return;
+    }
+    if (trimmedNew !== trimmedConfirm) {
+      Alert.alert('Password Mismatch', 'Passwords do not match.');
+      return;
+    }
+
+    try {
+      setResetLoading(true);
+      const res = await authService.updatePassword(tempPasswordUsed, trimmedNew);
+      const newToken = res.data?.access_token;
+      if (newToken) {
+        await setAuthToken(newToken);
+      }
+
+      const userToProceed = pendingResetUser;
+      setResetModalVisible(false);
+      setTempPasswordUsed('');
+      setPendingResetUser(null);
+      setNewResetPassword('');
+      setConfirmResetPassword('');
+
+      Alert.alert('Success', 'Password updated successfully! Welcome to your dashboard.');
+      if (userToProceed) {
+        onLoginSuccess(userToProceed);
+      }
+    } catch (err: any) {
+      const errMsg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err?.message ||
+        'Failed to update password. Please try again.';
+      Alert.alert('Update Failed', errMsg);
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -596,7 +661,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 <Text style={[styles.brandTitle, isDark && { color: '#34d399' }]}>
                   BIG INNOVATION GROUP LTD
                 </Text>
-                
+
               </Animated.View>
 
               {/* Consumer Banner Pill */}
@@ -1190,6 +1255,89 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
             </View>
           </KeyboardAvoidingView>
         </Modal>
+
+        {/* ======================================================== */}
+        {/* MODAL 3: FORCE PASSWORD RESET (Matches Web LoginPage)     */}
+        {/* ======================================================== */}
+        <Modal visible={resetModalVisible} transparent animationType="fade">
+          <KeyboardAvoidingView
+            style={styles.sheetOverlay}
+            behavior="padding"
+          >
+            <View style={[styles.sheetContainer, { maxHeight: '75%', backgroundColor: colors.card }]}>
+              <View style={styles.sheetHeader}>
+                <View>
+                  <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Change Password</Text>
+                  <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Set a secure new password</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={async () => {
+                    setResetModalVisible(false);
+                    setTempPasswordUsed('');
+                    setPendingResetUser(null);
+                    await setAuthToken(null);
+                  }}
+                  style={[styles.sheetCloseBtn, isDark && { backgroundColor: colors.inputBg }]}
+                >
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalDesc, { color: colors.textSecondary }]}>
+                You are logging in with a temporary password. Please set a secure new password to continue.
+              </Text>
+
+              <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>New Password (Min 6 chars)</Text>
+              <View style={[styles.modalInputWithEye, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <TextInput
+                  style={[styles.modalFlexInput, { color: colors.textPrimary }]}
+                  placeholder="Enter new password"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={androidMaskReady && !showNewResetPassword}
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={newResetPassword}
+                  onChangeText={setNewResetPassword}
+                />
+                <TouchableOpacity onPress={() => setShowNewResetPassword(!showNewResetPassword)}>
+                  <Ionicons
+                    name={showNewResetPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={18}
+                    color="#94a3b8"
+                  />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Confirm New Password</Text>
+              <TextInput
+                style={[styles.modalInput, isDark && { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
+                placeholder="Confirm new password"
+                placeholderTextColor="#94a3b8"
+                secureTextEntry={androidMaskReady && !showNewResetPassword}
+                autoCorrect={false}
+                autoCapitalize="none"
+                spellCheck={false}
+                autoComplete="off"
+                value={confirmResetPassword}
+                onChangeText={setConfirmResetPassword}
+              />
+
+              <TouchableOpacity
+                style={[styles.modalActionBtn, isDark && { backgroundColor: '#047857' }, resetLoading && { opacity: 0.7 }]}
+                onPress={handleForceResetSubmit}
+                disabled={resetLoading}
+              >
+                {resetLoading ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalActionBtnText}>Update Password & Login</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </SafeAreaView>
     </LinearGradient>
   );
@@ -1384,221 +1532,221 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   leadingIcon: {
-  marginRight: 8,
-},
+    marginRight: 8,
+  },
   input: {
-  flex: 1,
-  paddingVertical: 13,
-  fontSize: 14,
-  color: '#1e293b',
-},
+    flex: 1,
+    paddingVertical: 13,
+    fontSize: 14,
+    color: '#1e293b',
+  },
   optionsRow: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  marginTop: 14,
-  marginBottom: 10,
-},
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
+    marginBottom: 10,
+  },
   rememberOption: {
-  flexDirection: 'row',
-  alignItems: 'center',
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   rememberLabel: {
-  fontSize: 12,
-  color: '#64748b',
-  marginLeft: 6,
-  fontWeight: '600',
-},
+    fontSize: 12,
+    color: '#64748b',
+    marginLeft: 6,
+    fontWeight: '600',
+  },
   forgotLabel: {
-  fontSize: 12,
-  color: '#059669',
-  fontWeight: '700',
-},
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '700',
+  },
   primaryActionBtn: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'center',
-  backgroundColor: '#059669',
-  paddingVertical: 15,
-  borderRadius: 14,
-  marginTop: 10,
-  shadowColor: '#059669',
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.35,
-  shadowRadius: 10,
-  elevation: 5,
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#059669',
+    paddingVertical: 15,
+    borderRadius: 14,
+    marginTop: 10,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 5,
+  },
   primaryActionText: {
-  color: '#ffffff',
-  fontSize: 15,
-  fontWeight: '800',
-  letterSpacing: 0.3,
-},
+    color: '#ffffff',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
   createAccountFooter: {
-  alignItems: 'center',
-  marginTop: 20,
-  paddingTop: 16,
-  borderTopWidth: 1,
-  borderTopColor: '#f1f5f9',
-},
+    alignItems: 'center',
+    marginTop: 20,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
   footerNote: {
-  fontSize: 12,
-  color: '#64748b',
-  textAlign: 'center',
-},
+    fontSize: 12,
+    color: '#64748b',
+    textAlign: 'center',
+  },
   createAccountAction: {
-  fontSize: 13,
-  color: '#7c3aed',
-  fontWeight: '800',
-},
+    fontSize: 13,
+    color: '#7c3aed',
+    fontWeight: '800',
+  },
   bottomCopyright: {
-  textAlign: 'center',
-  fontSize: 11,
-  color: 'rgba(255,255,255,0.7)',
-  marginTop: 20,
-},
+    textAlign: 'center',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.7)',
+    marginTop: 20,
+  },
   sheetOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.6)',
-  justifyContent: 'flex-end',
-},
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+  },
   sheetContainer: {
-  backgroundColor: '#ffffff',
-  borderTopLeftRadius: 24,
-  borderTopRightRadius: 24,
-  padding: 22,
-  maxHeight: '90%',
-},
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 22,
+    maxHeight: '90%',
+  },
   sheetHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'flex-start',
-  marginBottom: 14,
-},
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+  },
   sheetTitle: {
-  fontSize: 18,
-  fontWeight: '800',
-  color: '#1e293b',
-},
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1e293b',
+  },
   sheetSub: {
-  fontSize: 12,
-  color: '#64748b',
-  marginTop: 2,
-},
+    fontSize: 12,
+    color: '#64748b',
+    marginTop: 2,
+  },
   sheetCloseBtn: {
-  padding: 4,
-  borderRadius: 12,
-  backgroundColor: '#f1f5f9',
-},
+    padding: 4,
+    borderRadius: 12,
+    backgroundColor: '#f1f5f9',
+  },
   twoColsRow: {
-  flexDirection: 'row',
-  gap: 10,
-},
+    flexDirection: 'row',
+    gap: 10,
+  },
   modalLabel: {
-  fontSize: 12,
-  fontWeight: '700',
-  color: '#334155',
-  marginBottom: 4,
-  marginTop: 8,
-},
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 4,
+    marginTop: 8,
+  },
   modalInput: {
-  borderWidth: 1,
-  borderColor: '#cbd5e1',
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  paddingVertical: 10,
-  fontSize: 14,
-  color: '#0f172a',
-  backgroundColor: '#f8fafc',
-},
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#0f172a',
+    backgroundColor: '#f8fafc',
+  },
   modalInputWithEye: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  borderWidth: 1,
-  borderColor: '#cbd5e1',
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  backgroundColor: '#f8fafc',
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#f8fafc',
+  },
   modalFlexInput: {
-  flex: 1,
-  paddingVertical: 10,
-  fontSize: 14,
-  color: '#0f172a',
-},
+    flex: 1,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#0f172a',
+  },
   modalActionBtn: {
-  backgroundColor: '#059669',
-  paddingVertical: 14,
-  borderRadius: 12,
-  alignItems: 'center',
-  marginTop: 20,
-},
+    backgroundColor: '#059669',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 20,
+  },
   legalCheckboxContainer: {
-  marginTop: 14,
-  gap: 10,
-},
+    marginTop: 14,
+    gap: 10,
+  },
   legalCheckboxRow: {
-  flexDirection: 'row',
-  alignItems: 'flex-start',
-  gap: 10,
-},
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
   legalCheckboxBox: {
-  width: 20,
-  height: 20,
-  borderRadius: 5,
-  borderWidth: 1.5,
-  justifyContent: 'center',
-  alignItems: 'center',
-  marginTop: 2,
-},
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 2,
+  },
   legalCheckboxText: {
-  flex: 1,
-  fontSize: 12,
-  lineHeight: 18,
-},
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 18,
+  },
   legalCheckboxLink: {
-  textDecorationLine: 'underline',
-  fontWeight: '600',
-},
+    textDecorationLine: 'underline',
+    fontWeight: '600',
+  },
   modalActionBtnText: {
-  color: '#ffffff',
-  fontSize: 14,
-  fontWeight: '800',
-},
+    color: '#ffffff',
+    fontSize: 14,
+    fontWeight: '800',
+  },
   modalDesc: {
-  fontSize: 13,
-  color: '#64748b',
-  marginBottom: 14,
-  lineHeight: 18,
-},
+    fontSize: 13,
+    color: '#64748b',
+    marginBottom: 14,
+    lineHeight: 18,
+  },
   forgotTabsRow: {
-  flexDirection: 'row',
-  backgroundColor: '#f1f5f9',
-  borderRadius: 10,
-  padding: 3,
-  marginBottom: 14,
-},
+    flexDirection: 'row',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 14,
+  },
   forgotTab: {
-  flex: 1,
-  paddingVertical: 8,
-  alignItems: 'center',
-  borderRadius: 8,
-},
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
   forgotTabActive: {
-  backgroundColor: '#ffffff',
-  shadowColor: '#000',
-  shadowOffset: { width: 0, height: 1 },
-  shadowOpacity: 0.08,
-  shadowRadius: 2,
-  elevation: 1,
-},
+    backgroundColor: '#ffffff',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
+  },
   forgotTabText: {
-  fontSize: 12,
-  fontWeight: '600',
-  color: '#64748b',
-},
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748b',
+  },
   forgotTabTextActive: {
-  color: '#059669',
-  fontWeight: '800',
-},
+    color: '#059669',
+    fontWeight: '800',
+  },
 });
