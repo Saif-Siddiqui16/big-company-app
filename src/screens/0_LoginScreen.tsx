@@ -263,11 +263,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
   const [regLoading, setRegLoading] = useState(false);
 
   // ==========================================
-  // FORGOT PASSWORD FORM (Matches Web Features)
+  // FORGOT PASSWORD & FORCE RESET FORM (Matches Web Features)
   // ==========================================
   const [forgotMethod, setForgotMethod] = useState<'email' | 'phone'>('email');
   const [forgotInput, setForgotInput] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
+
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [tempPasswordUsed, setTempPasswordUsed] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [pendingResetUser, setPendingResetUser] = useState<any>(null);
 
   // Handle Login Submit
   const handleLogin = async () => {
@@ -323,6 +331,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
         name: res.data?.name || (authMethod === 'phone' ? phone : email),
         role: 'consumer',
       };
+
+      if (res.data?.require_password_reset) {
+        setTempPasswordUsed(authMethod === 'phone' ? payload.pin : payload.password);
+        setPendingResetUser(user);
+        setNewPassword('');
+        setConfirmNewPassword('');
+        setShowResetModal(true);
+        Alert.alert('Password Reset Required', 'Temporary password matched! Please set a new password.');
+        return;
+      }
 
       onLoginSuccess(user);
     } catch (err: any) {
@@ -505,6 +523,48 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
       Alert.alert('Reset Failed', errMsg);
     } finally {
       setForgotLoading(false);
+    }
+  };
+
+  // Handle Force Password Reset Submit (when logging in with temporary password)
+  const handleForceResetSubmit = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      Alert.alert('Validation Error', 'New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      Alert.alert('Validation Error', 'Passwords do not match.');
+      return;
+    }
+
+    try {
+      setIsResettingPassword(true);
+      const res = await authService.updatePassword(tempPasswordUsed, newPassword);
+      const newToken = res.data?.access_token;
+      if (newToken) {
+        await setAuthToken(newToken);
+      }
+
+      const userToProceed = pendingResetUser || {
+        name: authMethod === 'phone' ? phone : email,
+        role: 'consumer',
+      };
+      setShowResetModal(false);
+      setTempPasswordUsed('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPendingResetUser(null);
+
+      Alert.alert('Success', 'Password updated successfully! Welcome to BIG.');
+      onLoginSuccess(userToProceed);
+    } catch (err: any) {
+      console.error('[Force Password Reset Error]', err?.response?.data || err?.message || err);
+      Alert.alert(
+        'Reset Failed',
+        err?.response?.data?.error || err?.response?.data?.message || 'Failed to update password. Please try again.'
+      );
+    } finally {
+      setIsResettingPassword(false);
     }
   };
 
@@ -715,12 +775,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                         placeholder="Enter your PIN"
                         placeholderTextColor="#94a3b8"
                         secureTextEntry={androidMaskReady && !showPin}
-                        keyboardType="numeric"
+                        keyboardType="default"
                         autoCorrect={false}
                         autoCapitalize="none"
                         spellCheck={false}
                         autoComplete="off"
-                        maxLength={6}
+                        maxLength={20}
                         value={pin}
                         onChangeText={setPin}
                         selectionColor="#059669"
@@ -1185,6 +1245,83 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   <ActivityIndicator color="#ffffff" />
                 ) : (
                   <Text style={styles.modalActionBtnText}>Send Temporary Password</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
+
+        {/* ============================================================
+            FORCE PASSWORD RESET MODAL (Matches Web LoginPage)
+        ============================================================ */}
+        <Modal
+          visible={showResetModal}
+          animationType="fade"
+          transparent
+          onRequestClose={async () => {
+            setShowResetModal(false);
+            await setAuthToken(null);
+          }}
+        >
+          <KeyboardAvoidingView
+            style={styles.sheetOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={[styles.sheetContainer, { maxHeight: '70%', backgroundColor: colors.card }]}>
+              <View style={styles.sheetHeader}>
+                <View>
+                  <Text style={[styles.sheetTitle, { color: colors.textPrimary }]}>Set New Password</Text>
+                  <Text style={[styles.sheetSub, { color: colors.textSecondary }]}>Replace your temporary password to continue</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={async () => {
+                    setShowResetModal(false);
+                    await setAuthToken(null);
+                  }}
+                  style={[styles.sheetCloseBtn, isDark && { backgroundColor: colors.inputBg }]}
+                >
+                  <Ionicons name="close" size={20} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>New Password</Text>
+              <View style={[styles.inputBox, { marginBottom: 14, backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="lock-closed-outline" size={18} color="#059669" style={styles.leadingIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.textPrimary }]}
+                  placeholder="Enter new password (min 6 chars)"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={!showNewPassword}
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                />
+                <TouchableOpacity onPress={() => setShowNewPassword(!showNewPassword)} style={{ paddingHorizontal: 8 }}>
+                  <Ionicons name={showNewPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color="#94a3b8" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalLabel, { color: colors.textPrimary }]}>Confirm New Password</Text>
+              <View style={[styles.inputBox, { marginBottom: 18, backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Ionicons name="lock-closed-outline" size={18} color="#059669" style={styles.leadingIcon} />
+                <TextInput
+                  style={[styles.input, { color: colors.textPrimary }]}
+                  placeholder="Re-enter new password"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={!showNewPassword}
+                  value={confirmNewPassword}
+                  onChangeText={setConfirmNewPassword}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.modalActionBtn, isDark && { backgroundColor: '#047857' }, isResettingPassword && { opacity: 0.7 }]}
+                onPress={handleForceResetSubmit}
+                disabled={isResettingPassword}
+              >
+                {isResettingPassword ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.modalActionBtnText}>Update Password & Sign In</Text>
                 )}
               </TouchableOpacity>
             </View>
