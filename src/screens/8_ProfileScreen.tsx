@@ -163,7 +163,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           const pref = prefRes.data.data;
           setPushNotif(Boolean(pref.push_notifications ?? true));
           setEmailNotif(Boolean(pref.email_notifications ?? true));
-          setSmsNotif(Boolean(pref.sms_notifications ?? true));
+          setSmsNotif(Boolean(pref.sms_notifications ?? false));
         }
       } catch (e) {
         console.warn('[ProfileScreen] Preferences fetch error:', e);
@@ -193,12 +193,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
     try {
       setSubmitting(true);
+      const trimmedPhone = editPhone.trim();
+      const trimmedEmail = editEmail.trim().toLowerCase();
       await profileService.updateProfile({
         full_name: editName.trim(),
+        ...(trimmedPhone ? { phone: trimmedPhone } : {}),
+        ...(trimmedEmail ? { email: trimmedEmail } : {}),
         address: editAddressVal.trim(),
         landmark: editLandmarkVal.trim(),
       });
       setFullName(editName.trim());
+      if (trimmedPhone) setPhone(trimmedPhone);
+      if (trimmedEmail) setEmail(trimmedEmail);
       setAddress(editAddressVal.trim());
       setLandmark(editLandmarkVal.trim());
       setEditProfileModalVisible(false);
@@ -793,18 +799,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 onChangeText={setEditName}
               />
 
-              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Phone Number (Read-only)</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Phone Number</Text>
               <TextInput
-                style={[styles.textInput, styles.disabledInput, isDark && { backgroundColor: colors.background, borderColor: colors.border, color: colors.textMuted }]}
-                value={phone}
-                editable={false}
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
+                value={editPhone}
+                onChangeText={setEditPhone}
+                keyboardType="phone-pad"
+                placeholder="Phone number"
+                placeholderTextColor={Colors.textMuted}
               />
 
-              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Email Address (Read-only)</Text>
+              <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Email Address</Text>
               <TextInput
-                style={[styles.textInput, styles.disabledInput, isDark && { backgroundColor: colors.background, borderColor: colors.border, color: colors.textMuted }]}
-                value={email}
-                editable={false}
+                style={[styles.textInput, { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.textPrimary }]}
+                value={editEmail}
+                onChangeText={setEditEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholder="Enter email"
+                placeholderTextColor={Colors.textMuted}
               />
 
               <Text style={[styles.inputLabel, { color: colors.textPrimary }]}>Delivery Address</Text>

@@ -221,7 +221,7 @@ export const profileService = {
   getProfile: () =>
     api.get(API_ENDPOINTS.PROFILE.ME),
 
-  updateProfile: (data: { full_name?: string; address?: string; landmark?: string }) =>
+  updateProfile: (data: { full_name?: string; phone?: string; email?: string; address?: string; landmark?: string }) =>
     api.put(API_ENDPOINTS.PROFILE.ME, data),
 
   getStats: () =>
